@@ -6,6 +6,7 @@ import {
   House,
   type LucideIcon,
   Settings,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -13,12 +14,18 @@ import { Logo } from "@/components/logo";
 import { Toaster } from "@/components/ui/sonner";
 import { meQueryOptions } from "@/lib/me";
 
-type NavItem = { to: "/" | "/statistics" | "/settings"; label: string; icon: LucideIcon };
+type NavItem = {
+  to: "/" | "/statistics" | "/admin" | "/settings";
+  label: string;
+  icon: LucideIcon;
+};
 
 // Only real destinations. Later screens add theirs here.
 const NAV: readonly NavItem[] = [
   { to: "/", label: "Home", icon: House },
   { to: "/statistics", label: "Statistics", icon: ChartColumn },
+  // PROTOTYPE (BAN-118), Variant a: shown only to the Admin (always here: the prototype's User is the Admin).
+  { to: "/admin", label: "Admin", icon: ShieldCheck },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -100,7 +107,7 @@ function TabBar() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur lg:hidden"
     >
-      <div className="mx-auto flex h-16 max-w-xs items-stretch gap-1 px-2 py-1.5">
+      <div className="mx-auto flex h-16 max-w-sm items-stretch gap-1 px-2 py-1.5">
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
