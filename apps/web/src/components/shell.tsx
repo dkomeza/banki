@@ -121,5 +121,9 @@ function TabBar() {
 /** A deck, folder or card page belongs to Home, so Home stays current on it. */
 function activeProps(to: NavItem["to"], pathname: string) {
   const inHome = ["/decks/", "/folders/", "/cards/"].some((prefix) => pathname.startsWith(prefix));
-  return to === "/" && inHome ? { "aria-current": "page" as const } : {};
+  // PROTOTYPE (BAN-118), Variant b: the Admin screen is reached from Settings, so Settings stays current on it.
+  const inSettings = pathname === "/admin";
+  return (to === "/" && inHome) || (to === "/settings" && inSettings)
+    ? { "aria-current": "page" as const }
+    : {};
 }

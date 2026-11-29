@@ -13,6 +13,7 @@ import { Route as ShellRouteImport } from './routes/_shell'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
+import { Route as ShellAdminRouteImport } from './routes/_shell/admin'
 import { Route as ShellDeletedRouteImport } from './routes/_shell/deleted'
 import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
 import { Route as ShellStatisticsRouteImport } from './routes/_shell/statistics'
@@ -44,6 +45,11 @@ const SetupRoute = SetupRouteImport.update({
 const ShellIndexRoute = ShellIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAdminRoute = ShellAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellDeletedRoute = ShellDeletedRouteImport.update({
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/admin': typeof ShellAdminRoute
   '/deleted': typeof ShellDeletedRoute
   '/settings': typeof ShellSettingsRoute
   '/statistics': typeof ShellStatisticsRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/admin': typeof ShellAdminRoute
   '/deleted': typeof ShellDeletedRoute
   '/settings': typeof ShellSettingsRoute
   '/statistics': typeof ShellStatisticsRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/_shell': typeof ShellRouteWithChildren
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/_shell/admin': typeof ShellAdminRoute
   '/_shell/deleted': typeof ShellDeletedRoute
   '/_shell/settings': typeof ShellSettingsRoute
   '/_shell/statistics': typeof ShellStatisticsRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/setup'
+    | '/admin'
     | '/deleted'
     | '/settings'
     | '/statistics'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/setup'
+    | '/admin'
     | '/deleted'
     | '/settings'
     | '/statistics'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/_shell'
     | '/login'
     | '/setup'
+    | '/_shell/admin'
     | '/_shell/deleted'
     | '/_shell/settings'
     | '/_shell/statistics'
@@ -264,6 +276,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof ShellIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/admin': {
+      id: '/_shell/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof ShellAdminRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/deleted': {
@@ -361,6 +380,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ShellRouteChildren {
+  ShellAdminRoute: typeof ShellAdminRoute
   ShellDeletedRoute: typeof ShellDeletedRoute
   ShellSettingsRoute: typeof ShellSettingsRoute
   ShellStatisticsRoute: typeof ShellStatisticsRoute
@@ -377,6 +397,7 @@ interface ShellRouteChildren {
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
+  ShellAdminRoute: ShellAdminRoute,
   ShellDeletedRoute: ShellDeletedRoute,
   ShellSettingsRoute: ShellSettingsRoute,
   ShellStatisticsRoute: ShellStatisticsRoute,

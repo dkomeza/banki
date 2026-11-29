@@ -1,9 +1,10 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { type FormEvent, useRef, useState, useSyncExternalStore } from "react";
 import { FormError } from "@/components/auth-card";
 import { Done, Field, OUTLINE_PILL, PILL, Row, SettingsCard } from "@/components/settings/parts";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   EMAIL_CHANGED,
   type EmailChangeOutcome,
@@ -38,12 +39,40 @@ export function AccountCard() {
   const operations = { lock, busy };
   return (
     <SettingsCard id="account" title="Account">
+      <AdminRow />
+      <hr />
       <EmailRow {...operations} />
       <hr />
       <PasswordRow {...operations} />
       <hr />
       <SignOut {...operations} />
     </SettingsCard>
+  );
+}
+
+/**
+ * PROTOTYPE (BAN-118), Variant b: the way to the Admin screen, shown only to
+ * the Admin (always here: the prototype's User is the Admin). Its counts are
+ * faked, as the screen's data is.
+ */
+function AdminRow() {
+  return (
+    <Row
+      label="You're the Admin"
+      value="2 Users, 1 pending Invite"
+      action={
+        <Link
+          to="/admin"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            OUTLINE_PILL,
+            "no-underline",
+          )}
+        >
+          Manage
+        </Link>
+      }
+    />
   );
 }
 
