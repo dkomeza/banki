@@ -9,7 +9,6 @@ import {
   type GradeResponse,
   ImageUploadResponse,
 } from "@banki/shared";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { openDatabase } from "../db/database";
 import { CHAT_PROMPT } from "../grader/chat";
@@ -18,6 +17,7 @@ import { createCardRepository } from "../repositories/cards";
 import { createDeckRepository } from "../repositories/decks";
 import { captureLogs } from "../testing/logs";
 import { type App, ORIGIN, bootApps, codeOf, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 const logs = captureLogs();
@@ -155,9 +155,7 @@ function everything() {
 function othersCard() {
   const opened = openDatabase(dataDir());
   try {
-    opened.db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(opened.db);
     const deck = createDeckRepository(opened.db).create("other", {
       name: "Theirs",
       description: null,

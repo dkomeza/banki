@@ -15,6 +15,46 @@ export const ORIGIN = "http://localhost:5173";
 export const EMAIL = "user@example.com";
 export const PASSWORD = "correct horse battery staple";
 
+/** What a test may stub when it boots an app. */
+export type TestDeps = {
+  openRouterFetch?: OpenRouterFetch;
+  graderWait?: Wait;
+  tuningOptimizer?: Optimizer;
+};
+
+/**
+ * Boots an app on the data directory `dataDir`, which the caller removes.
+ * OpenRouter is stubbed: unless `openRouterFetch` says otherwise, it can't be
+ * reached, so no test calls the real service. The Grader's retries wait
+ * `graderWait`, by default not at all. Tuning fits with `tuningOptimizer`, by
+ * default FSRS's own.
+ */
+export function createTestApp(
+  dataDir: string,
+  overrides: Partial<Config> = {},
+  {
+    openRouterFetch = unreachableOpenRouter,
+    graderWait = async () => {},
+    tuningOptimizer,
+  }: TestDeps = {},
+) {
+  return createApp(
+    {
+      dataDir,
+      port: 3000,
+      logFormat: "json",
+      logLevel: "info",
+      origin: ORIGIN,
+      authSecret: undefined,
+      encryptionKey: undefined,
+      commit: "dev",
+      release: false,
+      ...overrides,
+    },
+    { openRouterFetch, graderWait, tuningOptimizer },
+  );
+}
+
 /**
  * Boots apps against data directories inside a per-test temp dir, closing
  * them and removing the dir after each test.
@@ -34,35 +74,9 @@ export function bootApps() {
 
   return {
     dataDir: () => join(tempDir, "data"),
-    /**
-     * Boots an app. OpenRouter is stubbed: unless `openRouterFetch` says
-     * otherwise, it can't be reached, so no test calls the real service. The
-     * Grader's retries wait `graderWait`, by default not at all. Tuning fits
-     * with `tuningOptimizer`, by default FSRS's own.
-     */
-    boot: (
-      overrides: Partial<Config> = {},
-      {
-        openRouterFetch = unreachableOpenRouter,
-        graderWait = async () => {},
-        tuningOptimizer,
-      }: { openRouterFetch?: OpenRouterFetch; graderWait?: Wait; tuningOptimizer?: Optimizer } = {},
-    ) => {
-      const booted = createApp(
-        {
-          dataDir: join(tempDir, "data"),
-          port: 3000,
-          logFormat: "json",
-          logLevel: "info",
-          origin: ORIGIN,
-          authSecret: undefined,
-          encryptionKey: undefined,
-          commit: "dev",
-          release: false,
-          ...overrides,
-        },
-        { openRouterFetch, graderWait, tuningOptimizer },
-      );
+    /** Boots an app on this test's data directory, as `createTestApp` does. */
+    boot: (overrides: Partial<Config> = {}, deps: TestDeps = {}) => {
+      const booted = createTestApp(join(tempDir, "data"), overrides, deps);
       opened.push(booted);
       return booted;
     },

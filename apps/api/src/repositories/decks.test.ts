@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { type OpenedDatabase, openDatabase } from "../db/database";
 import { applyMigrations } from "../db/migrate";
 import { deck } from "../db/schema";
 import { type DeckRepository, createDeckRepository } from "./decks";
 import { type FolderRepository, createFolderRepository } from "./folders";
 import { createUserRepository } from "./user";
+import { insertOtherUser } from "../testing/other-user";
 
 let tempDir: string;
 let opened: OpenedDatabase;
@@ -25,10 +26,8 @@ beforeEach(() => {
   // Two Users, so scoping shows; Banki has one in practice.
   const users = createUserRepository(opened.db);
   users.createWithPassword({ userId: USER, accountId: "a1", email: "u@x.y", passwordHash: "h" });
-  opened.db.run(
-    // createWithPassword refuses a second User, so the other one goes in directly.
-    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (${OTHER}, 'n', 'o@x.y', 1, 0, 0)`,
-  );
+  // createWithPassword refuses a second User, so the other one goes in directly.
+  insertOtherUser(opened.db, OTHER);
   decks = createDeckRepository(opened.db);
   folders = createFolderRepository(opened.db);
 });

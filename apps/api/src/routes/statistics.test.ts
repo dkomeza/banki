@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { CardResponse, DeckResponse, Statistics } from "@banki/shared";
-import { sql } from "drizzle-orm";
 import { openDatabase } from "../db/database";
 import { createDeckRepository } from "../repositories/decks";
 import { bootApps, codeOf, get, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 
@@ -17,9 +17,7 @@ afterEach(() => setSystemTime());
 function othersDeck() {
   const opened = openDatabase(dataDir());
   try {
-    opened.db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(opened.db);
     const created = createDeckRepository(opened.db).create("other", {
       name: "Theirs",
       description: null,

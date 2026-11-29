@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { type OpenedDatabase, openDatabase } from "../db/database";
 import { applyMigrations } from "../db/migrate";
 import { deck, folder } from "../db/schema";
 import { type DeckRepository, createDeckRepository } from "./decks";
 import { type FolderRepository, createFolderRepository } from "./folders";
 import { createUserRepository } from "./user";
+import { insertOtherUser } from "../testing/other-user";
 
 let tempDir: string;
 let opened: OpenedDatabase;
@@ -29,9 +30,7 @@ beforeEach(() => {
     email: "u@x.y",
     passwordHash: "h",
   });
-  opened.db.run(
-    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (${OTHER}, 'n', 'o@x.y', 1, 0, 0)`,
-  );
+  insertOtherUser(opened.db, OTHER);
   folders = createFolderRepository(opened.db);
   decks = createDeckRepository(opened.db);
 });

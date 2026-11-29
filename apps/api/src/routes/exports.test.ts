@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
 import {
   CARD_FILE_SCHEMA_PATH,
   CardFile,
@@ -16,6 +15,7 @@ import { openDatabase } from "../db/database";
 import { zipEntries, zipEntryBytes } from "../imports/zip";
 import { createDeckRepository } from "../repositories/decks";
 import { type App, ORIGIN, bootApps, codeOf, get, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 
@@ -154,9 +154,7 @@ describe("GET /api/decks/:deckId/export", () => {
     const opened = openDatabase(dataDir());
     let theirs: string;
     try {
-      opened.db.run(
-        sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-      );
+      insertOtherUser(opened.db);
       const deck = createDeckRepository(opened.db).create("other", {
         name: "Theirs",
         description: null,

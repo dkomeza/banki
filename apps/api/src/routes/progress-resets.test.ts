@@ -15,6 +15,7 @@ import { openDatabase } from "../db/database";
 import { createCardRepository } from "../repositories/cards";
 import { createDeckRepository } from "../repositories/decks";
 import { type App, bootApps, codeOf, get, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 // Progress resets (ADR-0026): `PATCH /api/cards/:id` with `resetProgress`,
 // `studied` on every Card answered, `GET /api/cards/:id/intervals`, and the
@@ -108,9 +109,7 @@ const NEW_MEMORY = {
 /** Another User's Card, made straight in the database; answers its ID. */
 function othersCard() {
   return inDatabase((db) => {
-    db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(db);
     const deck = createDeckRepository(db).create("other", {
       name: "Theirs",
       description: null,
