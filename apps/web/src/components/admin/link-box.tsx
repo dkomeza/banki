@@ -28,7 +28,7 @@ export function LinkBox({ url, label }: { url: string; label: string }) {
           aria-label={label}
           value={url}
           onFocus={(event) => event.currentTarget.select()}
-          className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-background px-4 font-mono text-[0.85rem] text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid lg:h-10 dark:bg-input/20"
+          className="h-12 min-w-0 shrink-0 rounded-xl border border-input bg-background px-4 font-mono text-[0.85rem] text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid sm:flex-1 sm:shrink lg:h-10 dark:bg-input/20"
         />
         <Button
           size="lg"

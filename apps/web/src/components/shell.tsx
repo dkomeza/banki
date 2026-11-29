@@ -41,8 +41,12 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Whether the signed-in User is the Admin; false until it is known. */
+const useIsAdmin = () => useQuery(meQueryOptions).data?.admin === true;
+
 function Sidebar() {
   const pathname = useLocation({ select: (l) => l.pathname });
+  const admin = useIsAdmin();
   return (
     <aside className="sticky top-0 hidden h-svh flex-col gap-6 border-r border-sidebar-border bg-sidebar pt-[max(1.25rem,env(safe-area-inset-top))] pr-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] text-sidebar-foreground lg:flex">
       <div className="flex items-center gap-2.5 px-2">
@@ -56,7 +60,7 @@ function Sidebar() {
               <Link
                 to={to}
                 activeOptions={{ exact: true, includeSearch: false }}
-                {...activeProps(to, pathname)}
+                {...activeProps(to, pathname, admin)}
                 className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-sidebar-foreground no-underline transition-colors motion-reduce:transition-none outline-none hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring focus-visible:outline-solid aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary"
               >
                 <Icon aria-hidden className="size-4" />
@@ -95,6 +99,7 @@ function SignedInAs() {
 
 function TabBar() {
   const pathname = useLocation({ select: (l) => l.pathname });
+  const admin = useIsAdmin();
   return (
     <nav
       aria-label="Main"
@@ -106,7 +111,7 @@ function TabBar() {
             key={to}
             to={to}
             activeOptions={{ exact: true, includeSearch: false }}
-            {...activeProps(to, pathname)}
+            {...activeProps(to, pathname, admin)}
             className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-muted-foreground no-underline transition-colors motion-reduce:transition-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-[current=page]:text-primary"
           >
             <Icon aria-hidden className="size-5" />
@@ -120,11 +125,12 @@ function TabBar() {
 
 /**
  * A deck, folder or card page belongs to Home, so Home stays current on it;
- * the Admin screen, reached from Settings, belongs to Settings.
+ * the Admin screen, reached from Settings, belongs to Settings, for the Admin.
+ * Anyone else's `/admin` is Not found, like an unknown path, with nothing current.
  */
-function activeProps(to: NavItem["to"], pathname: string) {
+export function activeProps(to: NavItem["to"], pathname: string, admin: boolean) {
   const inHome = ["/decks/", "/folders/", "/cards/"].some((prefix) => pathname.startsWith(prefix));
-  const inSettings = pathname === "/admin";
+  const inSettings = admin && pathname === "/admin";
   return (to === "/" && inHome) || (to === "/settings" && inSettings)
     ? { "aria-current": "page" as const }
     : {};

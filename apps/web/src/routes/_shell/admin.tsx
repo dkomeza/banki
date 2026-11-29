@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminPage } from "@/components/admin/admin-page";
 import { NotFound } from "@/components/not-found";
+import { Page } from "@/components/page";
 import { adminQueryOptions } from "@/lib/admin";
 import { meQueryOptions } from "@/lib/me";
 
@@ -17,5 +18,10 @@ export const Route = createFileRoute("/_shell/admin")({
 
 function AdminRoute() {
   const { data: me } = useSuspenseQuery(meQueryOptions);
-  return me.admin ? <AdminPage /> : <NotFound title="Page not found" />;
+  if (me.admin) return <AdminPage />;
+  return (
+    <Page width="reading">
+      <NotFound title="Page not found" />
+    </Page>
+  );
 }
