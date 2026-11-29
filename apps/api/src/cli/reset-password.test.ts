@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bootApps, cookiesFrom, EMAIL, get, PASSWORD, setUp, signIn } from "../testing/app";
+import { bootApps, cookiesFrom, EMAIL, get, invite, PASSWORD, setUp, signIn } from "../testing/app";
 import { runCli } from "../testing/cli";
 
 // These run the real CLI in a child process, against the data directory of
@@ -77,4 +77,72 @@ describe("banki reset-password --password-stdin", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("isn't set up yet");
   });
+});
+
+describe("banki reset-password with several Users", () => {
+  const OTHER = "other@example.com";
+
+  test("needs --email, and says so without listing anyone", async () => {
+    const booted = boot();
+    const cookie = await setUp(booted);
+    await invite(booted.app, cookie, { email: OTHER });
+
+    const result = await resetPassword(`${NEW_PASSWORD}\n`);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("--email");
+    expect(result.stderr).not.toContain(EMAIL);
+    expect(result.stderr).not.toContain(OTHER);
+    expect((await signIn(booted.app, { password: PASSWORD })).status).toBe(200);
+  });
+
+  test("sets the Password of the User --email names, and signs out only them", async () => {
+    const booted = boot();
+    const adminCookie = await setUp(booted);
+    const otherCookie = await invite(booted.app, adminCookie, { email: OTHER });
+
+    const result = await runCli(
+      ["reset-password", "--password-stdin", "--email", "Other@Example.com"],
+      {
+        dataDir: dataDir(),
+        stdin: `${NEW_PASSWORD}\n`,
+      },
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(OTHER);
+    expect((await get(booted.app, "/api/me", otherCookie)).status).toBe(401);
+    expect((await get(booted.app, "/api/me", adminCookie)).status).toBe(200);
+    expect((await signIn(booted.app, { email: OTHER, password: NEW_PASSWORD })).status).toBe(200);
+    expect((await signIn(booted.app, { password: PASSWORD })).status).toBe(200);
+  });
+
+  test("refuses an Email no User signs in with", async () => {
+    const booted = boot();
+    const cookie = await setUp(booted);
+    await invite(booted.app, cookie, { email: OTHER });
+
+    const result = await runCli(
+      ["reset-password", "--password-stdin", "--email", "nobody@example.com"],
+      { dataDir: dataDir(), stdin: `${NEW_PASSWORD}\n` },
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("nobody@example.com");
+    expect((await signIn(booted.app, { password: PASSWORD })).status).toBe(200);
+    expect((await signIn(booted.app, { email: OTHER, password: PASSWORD })).status).toBe(200);
+  });
+});
+
+test("with one User, refuses an --email that isn't theirs", async () => {
+  const booted = boot();
+  await setUp(booted);
+
+  const result = await runCli(
+    ["reset-password", "--password-stdin", "--email", "nobody@example.com"],
+    { dataDir: dataDir(), stdin: `${NEW_PASSWORD}\n` },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect((await signIn(booted.app, { password: PASSWORD })).status).toBe(200);
 });

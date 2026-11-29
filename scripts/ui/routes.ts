@@ -44,4 +44,14 @@ export const ROUTES: RouteManifest = {
   "/deleted": {},
   "/statistics": {},
   "/decks/$deckId/statistics": { path: `/decks/${SEED_IDS.decks.capitals}/statistics` },
+  // The Admin joined when the stack was set up, and the seeded Invite expires
+  // relative to the API's real clock (seed/others.ts), not the shots' fixed one.
+  "/admin": { mask: ["[data-admin-joined]", "[data-invite-expiry]"] },
+  // No one knows a seeded link's token, so these show a dead link: the
+  // Invite's and the second User's IDs aren't tokens.
+  "/invite/$token": { path: `/invite/${SEED_IDS.invite}`, mode: "signed-out" },
+  "/reset-password/$token": {
+    path: `/reset-password/${SEED_IDS.otherUser.id}`,
+    mode: "signed-out",
+  },
 };

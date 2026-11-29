@@ -142,6 +142,7 @@ describe("migrations", () => {
       "0025_deck_parameters",
       "0026_card_prompt",
       "0027_user_scoped_references",
+      "0028_admin",
     ]);
     first.close();
 

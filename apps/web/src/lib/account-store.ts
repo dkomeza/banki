@@ -35,7 +35,10 @@ export async function applyEmailChange(queryClient: QueryClient, email: string) 
     queryClient.cancelQueries({ queryKey: meQueryOptions.queryKey }),
     queryClient.cancelQueries({ queryKey: signedInQueryKey }),
   ]);
-  queryClient.setQueryData(meQueryOptions.queryKey, { email });
+  queryClient.setQueryData(meQueryOptions.queryKey, (before) => ({
+    admin: before?.admin ?? false,
+    email,
+  }));
   queryClient.setQueryData<SignedIn>(signedInQueryKey, (before) =>
     before ? { ...before, email } : before,
   );

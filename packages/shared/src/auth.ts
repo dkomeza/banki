@@ -24,8 +24,8 @@ export const SetupRequest = z.object({
 });
 export type SetupRequest = z.input<typeof SetupRequest>;
 
-/** The body of `GET /api/me`: the signed-in User. */
-export const MeResponse = z.object({ email: z.string() });
+/** The body of `GET /api/me`: the signed-in User, and whether they are the Admin. */
+export const MeResponse = z.object({ email: z.string(), admin: z.boolean() });
 export type MeResponse = z.infer<typeof MeResponse>;
 
 /** The body of `POST /api/me/email`: the new Email and the current Password. */

@@ -35,6 +35,14 @@ describe("guardRedirect", () => {
       expect(guardRedirect({ ...at("/"), setUp: true, signedIn: false })).toBe("/login");
     });
 
+    test.each(["/invite/abc", "/reset-password/abc"])(
+      "lets %s through, signed in or not, for the page to say what to do",
+      (href) => {
+        expect(guardRedirect({ ...at(href), setUp: true, signedIn: false })).toBe(undefined);
+        expect(guardRedirect({ ...at(href), setUp: true, signedIn: true })).toBe(undefined);
+      },
+    );
+
     test("lets a signed-out browser onto /login", () => {
       expect(guardRedirect({ ...at("/login"), setUp: true, signedIn: false })).toBe(undefined);
     });

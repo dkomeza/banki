@@ -45,7 +45,7 @@ The Password never goes on the command line or in the environment. Setup from a 
 
 ### Seed data
 
-`banki seed` loads the Seed data: fixed sample content, the same on every run, for development and Previews. So far it is the User's Timezone, `Europe/Warsaw`, stored only while no Timezone is (a signed-in load may already have stored the browser's). It only runs on an installation that is set up and whose User has no content yet, so it can't touch a real installation's cards:
+`banki seed` loads the Seed data: fixed sample content, the same on every run, for development and Previews. It gives the Admin their content, with the Timezone `Europe/Warsaw`, stored only while no Timezone is (a signed-in load may already have stored the browser's), and adds a second User, `ola@example.com`, with Decks of their own and a random Password no one knows, and one pending Invite whose token no one knows. It only runs on an installation that is set up, with only the Admin, who has no content yet, so it can't touch a real installation's cards:
 
 ```sh
 DATA_DIR=.data bun run banki seed
@@ -55,13 +55,13 @@ To start a local copy set up and seeded, delete `apps/api/.data/`, then run `ban
 
 ### Resetting the Password
 
-There's no email to send a reset link to, so a forgotten Password is reset from the command line. In `apps/api`, against the dev data directory:
+Banki sends no email. A User who forgot their Password gets a Reset link from the Admin, on the Admin screen; the Admin's own Password, or anyone's when no one can sign in, is reset from the command line. In `apps/api`, against the dev data directory:
 
 ```sh
 DATA_DIR=.data bun run banki reset-password
 ```
 
-It prints the User's Email, asks for the new Password twice, sets it and signs out every device. `--password-stdin` reads the Password from one line of stdin instead, without asking twice, for scripts. It reads the same configuration as the API (so set `DATA_DIR` the way the API has it) and works while the API runs. For Docker, see [Resetting the Password in Docker](self-hosting.md#resetting-the-password-in-docker).
+It prints the User's Email, asks for the new Password twice, sets it and signs out every device. Once there are several Users it needs `--email <Email>` to say whose, and refuses an Email no User signs in with. `--password-stdin` reads the Password from one line of stdin instead, without asking twice, for scripts. It reads the same configuration as the API (so set `DATA_DIR` the way the API has it) and works while the API runs. For Docker, see [Resetting the Password in Docker](self-hosting.md#resetting-the-password-in-docker).
 
 ## Checks
 

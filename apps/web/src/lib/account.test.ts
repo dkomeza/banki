@@ -16,7 +16,7 @@ const refusal =
 
 describe("changeEmail", () => {
   test("answers the new Email when it changed", async () => {
-    const client = answering(() => Response.json({ email: "new@example.com" }));
+    const client = answering(() => Response.json({ email: "new@example.com", admin: false }));
 
     await expect(
       changeEmail({ email: "New@Example.com", password: "pw" }, client),

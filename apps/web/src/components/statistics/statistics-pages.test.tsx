@@ -106,7 +106,7 @@ async function open(
   queryClient.setQueryData(setupStatusQueryOptions.queryKey, { setUp: true });
   const signedIn: SignedIn = { email: "u@x.y" };
   queryClient.setQueryData(signedInQueryOptions.queryKey, signedIn);
-  queryClient.setQueryData(meQueryOptions.queryKey, { email: "u@x.y" });
+  queryClient.setQueryData(meQueryOptions.queryKey, { email: "u@x.y", admin: true });
   queryClient.setQueryData(settingsQueryOptions().queryKey, { settings: SETTINGS, issuedAt: 0 });
   queryClient.setQueryData(foldersQueryOptions().queryKey, []);
   queryClient.setQueryData(decksQueryOptions().queryKey, [DECK]);

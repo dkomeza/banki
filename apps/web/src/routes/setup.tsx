@@ -6,7 +6,7 @@ import { AuthCard, FormError } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { checkSignedIn, setupStatusQueryOptions } from "@/lib/signed-in";
+import { setupStatusQueryOptions, signedInAs } from "@/lib/signed-in";
 import { type SetupOutcome, submitSetup, tryAgainIn } from "@/lib/setup";
 
 export const Route = createFileRoute("/setup")({
@@ -47,8 +47,7 @@ function SetupPage() {
     setSubmitting(false);
 
     if (outcome.ok) {
-      queryClient.setQueryData(setupStatusQueryOptions.queryKey, { setUp: true });
-      await checkSignedIn(queryClient).catch(() => false);
+      await signedInAs(queryClient).catch(() => false);
       await navigate({ to: "/" });
       return;
     }

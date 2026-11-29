@@ -534,3 +534,50 @@ export const plan = sqliteTable(
     index("plan_user_id").on(table.userId),
   ],
 );
+
+/**
+ * The pending Invites (CONTEXT.md: Invite; ADR-0037): links the Admin made
+ * that let one person become a User. Not any User's: an Invite isn't tied to
+ * an Email. Only the token's hash is kept, so the link is shown once, when it
+ * is made. A used or cancelled Invite's row is deleted at once, and an expired
+ * one by the hourly sweep.
+ */
+export const invite = sqliteTable(
+  "invite",
+  {
+    id: text("id").primaryKey(),
+    /** The SHA-256 of the link's token, in hex. */
+    tokenHash: text("token_hash").notNull(),
+    /** A short note only the Admin sees; null for none. */
+    note: text("note"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("invite_token_hash").on(table.tokenHash),
+    index("invite_expires_at").on(table.expiresAt),
+  ],
+);
+
+/**
+ * The pending Reset links (CONTEXT.md: Reset link; ADR-0037), at most one per
+ * User: making another replaces it. Only the token's hash is kept. A used or
+ * cancelled one's row is deleted at once, and an expired one by the hourly
+ * sweep; removing the User takes theirs with them.
+ */
+export const reset_link = sqliteTable(
+  "reset_link",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The SHA-256 of the link's token, in hex. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("reset_link_token_hash").on(table.tokenHash),
+    index("reset_link_expires_at").on(table.expiresAt),
+  ],
+);

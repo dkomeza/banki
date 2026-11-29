@@ -1,9 +1,10 @@
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { type FormEvent, useRef, useState, useSyncExternalStore } from "react";
 import { FormError } from "@/components/auth-card";
 import { Done, Field, OUTLINE_PILL, PILL, Row, SettingsCard } from "@/components/settings/parts";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   EMAIL_CHANGED,
   type EmailChangeOutcome,
@@ -16,6 +17,7 @@ import {
   newPasswordProblem,
 } from "@/lib/account";
 import { type AccountOperation, accountLockFor, applyEmailChange } from "@/lib/account-store";
+import { adminQueryOptions, peopleCount } from "@/lib/admin";
 import { reportUnauthorized } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { meQueryOptions } from "@/lib/me";
@@ -28,7 +30,10 @@ const FORM = "flex flex-col gap-4 rounded-xl bg-muted p-4";
 
 type Refusal<T> = Extract<T, { ok: false }>;
 
-/** The Account: the Email and the Password, each with a form to change it, and Sign out. */
+/**
+ * The Account: for the Admin, the way to the Admin screen; the Email and the
+ * Password, each with a form to change it; and Sign out.
+ */
 export function AccountCard() {
   // One operation at a time, app-wide (see accountLockFor): a Password
   // change's answer sets a fresh session cookie, which would undo a sign-out
@@ -38,12 +43,41 @@ export function AccountCard() {
   const operations = { lock, busy };
   return (
     <SettingsCard id="account" title="Account">
+      <AdminRow />
       <EmailRow {...operations} />
       <hr />
       <PasswordRow {...operations} />
       <hr />
       <SignOut {...operations} />
     </SettingsCard>
+  );
+}
+
+/** The way to the Admin screen, with its counts, shown only to the Admin (ADR-0037). */
+function AdminRow() {
+  const { data: me } = useSuspenseQuery(meQueryOptions);
+  const people = useQuery({ ...adminQueryOptions(), enabled: me.admin });
+  if (!me.admin) return null;
+  return (
+    <>
+      <Row
+        label="You're the Admin"
+        value={people.data === undefined ? "Users and Invites" : peopleCount(people.data)}
+        action={
+          <Link
+            to="/admin"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              OUTLINE_PILL,
+              "no-underline",
+            )}
+          >
+            Manage
+          </Link>
+        }
+      />
+      <hr />
+    </>
   );
 }
 

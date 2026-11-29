@@ -13,9 +13,12 @@ import { Route as ShellRouteImport } from './routes/_shell'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
+import { Route as ShellAdminRouteImport } from './routes/_shell/admin'
 import { Route as ShellDeletedRouteImport } from './routes/_shell/deleted'
 import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
 import { Route as ShellStatisticsRouteImport } from './routes/_shell/statistics'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as ShellCardsCardIdRouteImport } from './routes/_shell/cards.$cardId'
 import { Route as ShellDecksDeckIdRouteImport } from './routes/_shell/decks.$deckId'
 import { Route as ShellFoldersFolderIdRouteImport } from './routes/_shell/folders.$folderId'
@@ -46,6 +49,11 @@ const ShellIndexRoute = ShellIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellAdminRoute = ShellAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellDeletedRoute = ShellDeletedRouteImport.update({
   id: '/deleted',
   path: '/deleted',
@@ -60,6 +68,16 @@ const ShellStatisticsRoute = ShellStatisticsRouteImport.update({
   id: '/statistics',
   path: '/statistics',
   getParentRoute: () => ShellRoute,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
+  id: '/reset-password/$token',
+  path: '/reset-password/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ShellCardsCardIdRoute = ShellCardsCardIdRouteImport.update({
   id: '/cards/$cardId',
@@ -119,9 +137,12 @@ export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/admin': typeof ShellAdminRoute
   '/deleted': typeof ShellDeletedRoute
   '/settings': typeof ShellSettingsRoute
   '/statistics': typeof ShellStatisticsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/cards/$cardId': typeof ShellCardsCardIdRoute
   '/decks/$deckId': typeof ShellDecksDeckIdRoute
   '/folders/$folderId': typeof ShellFoldersFolderIdRoute
@@ -136,9 +157,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/admin': typeof ShellAdminRoute
   '/deleted': typeof ShellDeletedRoute
   '/settings': typeof ShellSettingsRoute
   '/statistics': typeof ShellStatisticsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/': typeof ShellIndexRoute
   '/cards/$cardId': typeof ShellCardsCardIdRoute
   '/decks/$deckId': typeof ShellDecksDeckIdRoute
@@ -156,9 +180,12 @@ export interface FileRoutesById {
   '/_shell': typeof ShellRouteWithChildren
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/_shell/admin': typeof ShellAdminRoute
   '/_shell/deleted': typeof ShellDeletedRoute
   '/_shell/settings': typeof ShellSettingsRoute
   '/_shell/statistics': typeof ShellStatisticsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/_shell/': typeof ShellIndexRoute
   '/_shell/cards/$cardId': typeof ShellCardsCardIdRoute
   '/_shell/decks/$deckId': typeof ShellDecksDeckIdRoute
@@ -177,9 +204,12 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/setup'
+    | '/admin'
     | '/deleted'
     | '/settings'
     | '/statistics'
+    | '/invite/$token'
+    | '/reset-password/$token'
     | '/cards/$cardId'
     | '/decks/$deckId'
     | '/folders/$folderId'
@@ -194,9 +224,12 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/setup'
+    | '/admin'
     | '/deleted'
     | '/settings'
     | '/statistics'
+    | '/invite/$token'
+    | '/reset-password/$token'
     | '/'
     | '/cards/$cardId'
     | '/decks/$deckId'
@@ -213,9 +246,12 @@ export interface FileRouteTypes {
     | '/_shell'
     | '/login'
     | '/setup'
+    | '/_shell/admin'
     | '/_shell/deleted'
     | '/_shell/settings'
     | '/_shell/statistics'
+    | '/invite/$token'
+    | '/reset-password/$token'
     | '/_shell/'
     | '/_shell/cards/$cardId'
     | '/_shell/decks/$deckId'
@@ -233,6 +269,8 @@ export interface RootRouteChildren {
   ShellRoute: typeof ShellRouteWithChildren
   LoginRoute: typeof LoginRoute
   SetupRoute: typeof SetupRoute
+  InviteTokenRoute: typeof InviteTokenRoute
+  ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
   DecksDeckIdStudyRoute: typeof DecksDeckIdStudyRoute
 }
 
@@ -266,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellIndexRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/admin': {
+      id: '/_shell/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof ShellAdminRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/deleted': {
       id: '/_shell/deleted'
       path: '/deleted'
@@ -286,6 +331,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/statistics'
       preLoaderRoute: typeof ShellStatisticsRouteImport
       parentRoute: typeof ShellRoute
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password/$token': {
+      id: '/reset-password/$token'
+      path: '/reset-password/$token'
+      fullPath: '/reset-password/$token'
+      preLoaderRoute: typeof ResetPasswordTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_shell/cards/$cardId': {
       id: '/_shell/cards/$cardId'
@@ -361,6 +420,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ShellRouteChildren {
+  ShellAdminRoute: typeof ShellAdminRoute
   ShellDeletedRoute: typeof ShellDeletedRoute
   ShellSettingsRoute: typeof ShellSettingsRoute
   ShellStatisticsRoute: typeof ShellStatisticsRoute
@@ -377,6 +437,7 @@ interface ShellRouteChildren {
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
+  ShellAdminRoute: ShellAdminRoute,
   ShellDeletedRoute: ShellDeletedRoute,
   ShellSettingsRoute: ShellSettingsRoute,
   ShellStatisticsRoute: ShellStatisticsRoute,
@@ -398,6 +459,8 @@ const rootRouteChildren: RootRouteChildren = {
   ShellRoute: ShellRouteWithChildren,
   LoginRoute: LoginRoute,
   SetupRoute: SetupRoute,
+  InviteTokenRoute: InviteTokenRoute,
+  ResetPasswordTokenRoute: ResetPasswordTokenRoute,
   DecksDeckIdStudyRoute: DecksDeckIdStudyRoute,
 }
 export const routeTree = rootRouteImport

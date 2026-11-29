@@ -51,7 +51,7 @@ describe("signing in", () => {
     expect(res.status).toBe(200);
     const me = await get(app, "/api/me", cookiesFrom(res));
     expect(me.status).toBe(200);
-    expect(MeResponse.parse(await me.json())).toEqual({ email: EMAIL });
+    expect(MeResponse.parse(await me.json())).toEqual({ email: EMAIL, admin: true });
   });
 
   test("accepts the Email in any case", async () => {

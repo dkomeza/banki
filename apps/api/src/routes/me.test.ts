@@ -46,7 +46,10 @@ describe("POST /api/me/email", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(MeResponse.parse(await res.json())).toEqual({ email: "new.address@example.com" });
+    expect(MeResponse.parse(await res.json())).toEqual({
+      email: "new.address@example.com",
+      admin: true,
+    });
     expect(await emailOf(app, cookie)).toBe("new.address@example.com");
   });
 

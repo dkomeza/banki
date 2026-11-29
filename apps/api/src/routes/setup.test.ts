@@ -36,7 +36,7 @@ describe("POST /api/setup", () => {
     expect(res.status).toBe(204);
     const me = await get(booted.app, "/api/me", cookiesFrom(res));
     expect(me.status).toBe(200);
-    expect(MeResponse.parse(await me.json())).toEqual({ email: EMAIL });
+    expect(MeResponse.parse(await me.json())).toEqual({ email: EMAIL, admin: true });
   });
 
   test("still answers 204, with no cookie, when signing in afterwards fails", async () => {
@@ -76,7 +76,10 @@ describe("POST /api/setup", () => {
     const cookie = await setUp(booted, { email: "  Someone@Example.COM " });
 
     const me = await get(booted.app, "/api/me", cookie);
-    expect(MeResponse.parse(await me.json())).toEqual({ email: "someone@example.com" });
+    expect(MeResponse.parse(await me.json())).toEqual({
+      email: "someone@example.com",
+      admin: true,
+    });
   });
 
   test("the new Password signs in", async () => {

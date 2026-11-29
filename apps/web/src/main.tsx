@@ -10,6 +10,7 @@ import { createQueryClient } from "./lib/query";
 import { loginHref } from "./lib/redirect";
 import { checkSignedIn } from "./lib/signed-in";
 import { createUnauthorizedHandler } from "./lib/unauthorized";
+import { forgetSignedInUser } from "./lib/user-cache";
 import { routeTree } from "./routeTree.gen";
 import "./index.css";
 // Selecting across Formulas and copying puts their source on the clipboard, with delimiters.
@@ -33,7 +34,11 @@ setUnauthorizedHandler(
     goToSignIn: () => {
       const { pathname, searchStr, hash } = router.state.location;
       const here = `${pathname}${searchStr}${hash ? `#${hash}` : ""}`;
-      void router.navigate({ href: loginHref(here) });
+      // Off the page first, so nothing still showing asks for the User's data
+      // again, then nothing of theirs stays for whoever signs in next.
+      void router
+        .navigate({ href: loginHref(here) })
+        .finally(() => forgetSignedInUser(queryClient));
     },
   }),
 );

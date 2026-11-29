@@ -9,7 +9,6 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import { z } from "zod";
 import { hasProgressResetSince } from "../repositories/progress-resets";
 import { lastReviewOf } from "../repositories/reviews";
-import { createUserRepository } from "../repositories/user";
 import { nextSeq } from "../repositories/write-order";
 import { SEED_IDS, writeSeedData } from "../seed/seed-data";
 import { SEED_NOW } from "../seed/seed-ids";
@@ -80,6 +79,7 @@ const COMMITTED = [
   "0025_deck_parameters",
   "0026_card_prompt",
   "0027_user_scoped_references",
+  "0028_admin",
 ];
 
 /** The tables the committed migrations create. */
@@ -93,9 +93,11 @@ const COMMITTED_TABLES = [
   "folder",
   "image",
   "import",
+  "invite",
   "parameter_tuning",
   "plan",
   "progress_reset",
+  "reset_link",
   "review",
   "user",
   "user_settings",
@@ -885,6 +887,19 @@ const journalBefore = (tag: string) => {
   return () => writeFileSync(journalPath, full);
 };
 
+/** Leaves the copied folder's journal with the migrations up to and including `tag`. */
+const journalThrough = (tag: string) => {
+  const journalPath = join(folder, "meta", "_journal.json");
+  writeFileSync(journalPath, readFileSync(join(migrationsFolder, "meta", "_journal.json"), "utf8"));
+  const journal = z
+    .looseObject({ entries: z.array(z.looseObject({ tag: z.string() })) })
+    .parse(JSON.parse(readFileSync(journalPath, "utf8")));
+  writeFileSync(
+    journalPath,
+    JSON.stringify({ ...journal, entries: journal.entries.filter((entry) => entry.tag <= tag) }),
+  );
+};
+
 /** Every row of every table migrations made, with its rowid, by table, in rowid order. */
 const everyRow = () =>
   Object.fromEntries(
@@ -954,15 +969,10 @@ const insertUserWithEverything = (userId: string) => {
 
 describe("0027_user_scoped_references", () => {
   test("keeps every row of every table, with its rowid, and every index, in a single-User database holding the Seed data", () => {
-    const restore = journalBefore("0027_user_scoped_references");
+    journalBefore("0027_user_scoped_references");
     applyMigrations(opened.db, folder);
     const userId = "seeded";
-    createUserRepository(opened.db).createWithPassword({
-      userId,
-      accountId: "account",
-      email: "u@x.y",
-      passwordHash: "h",
-    });
+    insertOtherUser(opened.db, userId);
     writeSeedData({
       db: opened.db,
       userId,
@@ -998,7 +1008,7 @@ describe("0027_user_scoped_references", () => {
       expect([query, countOf(query)]).not.toEqual([query, 0]);
     }
 
-    restore();
+    journalThrough("0027_user_scoped_references");
     expect(applyMigrations(opened.db, folder)).toEqual(["0027_user_scoped_references"]);
 
     expect(everyRow()).toEqual({
@@ -1028,13 +1038,13 @@ describe("0027_user_scoped_references", () => {
   });
 
   test("keeps every row with foreign_keys off too, each Tag once", () => {
-    const restore = journalBefore("0027_user_scoped_references");
+    journalBefore("0027_user_scoped_references");
     applyMigrations(opened.db, folder);
     insertUserWithEverything("mine");
     const rows = everyRow();
     opened.db.run(sql`PRAGMA foreign_keys = OFF`);
 
-    restore();
+    journalThrough("0027_user_scoped_references");
     applyMigrations(opened.db, folder);
 
     expect(everyRow()).toEqual({ ...rows, __drizzle_migrations: expect.any(Array) });
@@ -1053,7 +1063,7 @@ describe("0027_user_scoped_references", () => {
   test.each(Object.entries(CROSSING))(
     "refuses a database holding %s, and applies nothing",
     (_, crossing) => {
-      const restore = journalBefore("0027_user_scoped_references");
+      journalBefore("0027_user_scoped_references");
       applyMigrations(opened.db, folder);
       insertUserWithEverything("mine");
       insertUserWithEverything("theirs");
@@ -1061,7 +1071,7 @@ describe("0027_user_scoped_references", () => {
       const rows = everyRow();
       const indexes = everyIndex();
 
-      restore();
+      journalThrough("0027_user_scoped_references");
       expect(failureOf(() => applyMigrations(opened.db, folder))).toBe(
         "CHECK constraint failed: a row refers to another User's record, so 0027_user_scoped_references was not applied",
       );
@@ -1070,6 +1080,29 @@ describe("0027_user_scoped_references", () => {
       expect(everyIndex()).toEqual(indexes);
     },
   );
+});
+
+describe("0028_admin", () => {
+  test("makes the existing User the Admin", () => {
+    journalBefore("0028_admin");
+    applyMigrations(opened.db, folder);
+    insertOtherUser(opened.db, "only");
+
+    journalThrough("0028_admin");
+    expect(applyMigrations(opened.db, folder)).toEqual(["0028_admin"]);
+
+    expect(opened.db.values(sql`SELECT id, role FROM user`)).toEqual([["only", "admin"]]);
+  });
+
+  test("applies to an installation not set up yet", () => {
+    journalBefore("0028_admin");
+    applyMigrations(opened.db, folder);
+
+    journalThrough("0028_admin");
+    expect(applyMigrations(opened.db, folder)).toEqual(["0028_admin"]);
+
+    expect(countOf("SELECT count(*) FROM user")).toBe(0);
+  });
 });
 
 test("a Card's newest Review, its Progress resets since and the next place in the Write order are found through an index, not the User's whole history", () => {

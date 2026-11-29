@@ -54,7 +54,10 @@ describe("banki setup --email --password-stdin", () => {
     const res = await signIn(app, { email: "someone@example.com" });
     expect(res.status).toBe(200);
     const me = await get(app, "/api/me", cookiesFrom(res));
-    expect(MeResponse.parse(await me.json())).toEqual({ email: "someone@example.com" });
+    expect(MeResponse.parse(await me.json())).toEqual({
+      email: "someone@example.com",
+      admin: true,
+    });
   });
 
   test("takes the first line of stdin without its \\r\\n", async () => {

@@ -38,7 +38,7 @@ describe("createWithPassword", () => {
   test("creates the User and their credential account", () => {
     expect(create()).toBe("created");
 
-    expect(users.find()).toEqual({ id: "user-user@example.com", email: "user@example.com" });
+    expect(users.findAdmin()).toEqual({ id: "user-user@example.com", email: "user@example.com" });
     expect(count("auth_account")).toBe(1);
   });
 

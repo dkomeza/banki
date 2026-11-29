@@ -5,8 +5,8 @@ A spaced-repetition app built around writing answers and having an LLM grade the
 ## Language
 
 **User**:
-The person who owns everything in a Banki installation: folders, decks, cards, reviews and settings. Each installation has exactly one User for now.
-_Avoid_: Learner, account, owner
+A person who signs in to a Banki installation and owns their own folders, decks, cards, reviews and settings, which no other User sees. An installation has a few Users: the one who did Setup, who is the Admin, and those who accepted an Invite.
+_Avoid_: Learner, account, owner, member
 
 **Deck**:
 A named set of cards the User studies together, with an optional description and, later, settings of its own. It sits at the root or in one folder, and no two decks beside each other share a name, ignoring case. A deleted deck no longer counts as beside anything. It holds at most 1,000 live Cards; its Cards in Recently deleted don't count, so deleting Cards makes room at once. One already holding more keeps them, but takes no more until it is under.
@@ -192,15 +192,27 @@ _Avoid_: true retention, recall rate, retention (alone)
 The address the User signs in with, together with the Password. Banki never sends mail to it; it only identifies the User.
 
 **Password**:
-The secret that protects a Banki installation. The User picks it during Setup and types it, with the Email, to sign in.
+The secret a User signs in with, together with the Email. The User picks it during Setup, or when accepting an Invite or using a Reset link.
 
 **Signed in**:
 The state of a browser or device that has proven the Email and Password and may use Banki. **Sign in** and **sign out** are the actions that start and end it; signing in lasts until the User signs out or stays away too long.
 _Avoid_: logged in, log in, auth session, session
 
 **Setup**:
-The one-time first-run step in which the User picks the Email and Password, done on the Setup page or from a shell on the server. Until Setup is done, Banki does nothing else.
+The one-time first-run step in which the first User picks their Email and Password, done on the Setup page or from a shell on the server. That User becomes the Admin. Until Setup is done, Banki does nothing else; every User after it comes through an Invite.
 _Avoid_: onboarding, registration, sign-up
+
+**Admin**:
+The User who did Setup, and the only one who sees the Admin screen: there they make and cancel Invites and Reset links, list the Users, and remove a User. The Admin is a User like any other otherwise, and sees none of the others' folders, decks, cards, reviews or settings. One for now.
+_Avoid_: owner, superuser, administrator
+
+**Invite**:
+A one-time link the Admin makes, and sends however they like, that lets one person become a User: they open it, pick their own Email and Password, and are signed in. It isn't tied to an Email, and may carry a short note that only the Admin sees. It works once, for 7 days, until the Admin cancels it.
+_Avoid_: invitation, sign-up link, registration
+
+**Reset link**:
+A one-time link the Admin makes for another User who forgot their Password, since Banki can't email them. Opening it sets a new Password, signs that User out everywhere and signs them in on that browser. It works once, for 24 hours, until the Admin cancels it, and a User has at most one at a time.
+_Avoid_: recovery link, magic link, password reset email
 
 **Setup token**:
 A one-time code that Banki prints to its logs while Setup isn't done, and that the Setup page asks for. It proves that whoever does Setup can see the server, so a stranger who reaches a fresh installation first can't claim it.
@@ -249,7 +261,7 @@ The LLM the Grader runs, picked in Settings from Banki's curated list of models 
 _Avoid_: engine, provider
 
 **Preview**:
-A disposable installation of Banki built from one commit of a branch, already set up and holding Seed data, so the change can be tried on any device. Its User is the only account it has. Every Preview is either a PR Preview or a Slug Preview, and the two never make room for each other.
+A disposable installation of Banki built from one commit of a branch, already set up and holding Seed data, so the change can be tried on any device. Its Users are the Seed data's. Every Preview is either a PR Preview or a Slug Preview, and the two never make room for each other.
 _Avoid_: staging, review app, preview account
 
 **PR Preview**:
@@ -263,7 +275,7 @@ _Avoid_: prototype preview, branch preview
 The short name a Slug Preview is asked for by and reached at. One branch holds a Slug at a time, and the Slug is free again once its Slug Preview is removed.
 
 **Seed data**:
-The fixed sample content a Preview, or a developer's local copy, starts with: the same on every run, so two builds can be compared screen by screen.
+The fixed sample content a Preview, or a developer's local copy, starts with: the same on every run, so two builds can be compared screen by screen. It holds two Users, each with content of their own: the Admin, whom a Preview is signed in as, and a second User no one can sign in as, with a pending Invite.
 _Avoid_: fixtures, demo data
 
 **Edge**:

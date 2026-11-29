@@ -39,6 +39,7 @@ describe("leafRoutes", () => {
     );
     assert.deepEqual(leafRoutes(source).toSorted(), [
       "/",
+      "/admin",
       "/cards/$cardId",
       "/decks/$deckId",
       "/decks/$deckId/cards/new",
@@ -50,7 +51,9 @@ describe("leafRoutes", () => {
       "/deleted",
       "/folders/$folderId",
       "/imports/$importId",
+      "/invite/$token",
       "/login",
+      "/reset-password/$token",
       "/settings",
       "/setup",
       "/statistics",
