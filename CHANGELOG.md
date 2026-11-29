@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/dkomeza/banki/compare/v0.2.0...v0.3.0) (2026-11-29)
+
+
+### Features
+
+* every reference stays within its User's records (BAN-117) ([#119](https://github.com/dkomeza/banki/issues/119)) ([6a60d4b](https://github.com/dkomeza/banki/commit/6a60d4b50849841c5aefe540940e03f70698710d))
+* invite Users from an Admin screen (BAN-118) ([#121](https://github.com/dkomeza/banki/issues/121)) ([bd68734](https://github.com/dkomeza/banki/commit/bd68734c0b48d9fd2218a35b58eab4ac824ec408))
+
+
+### Fixes
+
+* seeded Reviews keep the Write order; tests run in parallel ([#123](https://github.com/dkomeza/banki/issues/123)) ([068aa68](https://github.com/dkomeza/banki/commit/068aa681b0a5c43f1907f70a4f82cd51fa52d84e))
+* the Grader requires what the Front asks, not the whole Back ([#122](https://github.com/dkomeza/banki/issues/122)) ([97db83c](https://github.com/dkomeza/banki/commit/97db83c0368aaf867045cdf7da71c03e267e69e7))
+
 ## [0.2.0](https://github.com/dkomeza/banki/compare/v0.1.0...v0.2.0) (2026-11-20)
 
 
