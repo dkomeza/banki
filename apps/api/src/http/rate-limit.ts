@@ -1,3 +1,10 @@
+import { getLogger } from "@logtape/logtape";
+import type { MiddlewareHandler } from "hono";
+import { clientIp } from "./client-ip";
+import { apiError } from "./errors";
+
+const logger = getLogger(["banki", "auth"]);
+
 export type RateLimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 export type RateLimiter = {
@@ -44,3 +51,19 @@ export function createRateLimiter({
     },
   };
 }
+
+/**
+ * Middleware that counts each request against `limiter` by client IP, and
+ * answers 429 `rate_limited` with `Retry-After` once it refuses, logging
+ * `what` ("Invite check") with the IP.
+ */
+export const limitByClientIp =
+  (limiter: RateLimiter, what: string): MiddlewareHandler =>
+  async (c, next) => {
+    const ip = clientIp(c) ?? "unknown";
+    const decision = limiter.consume(ip);
+    if (decision.allowed) return next();
+    logger.warning(`${what} rate limited for {ip}`, { ip });
+    c.header("Retry-After", String(decision.retryAfterSeconds));
+    return c.json(apiError("rate_limited", "Too many attempts. Try again later."), 429);
+  };

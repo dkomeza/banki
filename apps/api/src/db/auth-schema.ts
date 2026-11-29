@@ -11,6 +11,9 @@ export const user = sqliteTable("user", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .$onUpdate(() => new Date())
     .notNull(),
+  role: text("role", { enum: ["admin", "user"] })
+    .default("user")
+    .notNull(),
 });
 
 export const auth_session = sqliteTable(

@@ -12,14 +12,22 @@ import type { UserRepository } from "../repositories/user";
 const logger = getLogger(["banki", "auth"]);
 
 /**
- * `GET /`: the signed-in User. `POST /email` changes their Email, given their
+ * `GET /`: the signed-in User, and whether they are the Admin. `POST /email` changes their Email, given their
  * Password. It is Banki's own rather than better-auth's `/change-email`, which
  * refuses a verified User unless Banki sends a confirmation email, and Banki
  * never sends mail (ADR-0006). Attempts are limited per client IP by `limiter`.
  */
 export function meRoutes({ users, limiter }: { users: UserRepository; limiter: RateLimiter }) {
   return new Hono<SignedInEnv>()
-    .get("/", (c) => c.json({ email: c.var.user.email } satisfies MeResponse, 200))
+    .get("/", (c) =>
+      c.json(
+        {
+          email: c.var.user.email,
+          admin: users.roleOf(c.var.user.id) === "admin",
+        } satisfies MeResponse,
+        200,
+      ),
+    )
     .post(
       "/email",
       async (c, next) => {
@@ -61,7 +69,7 @@ export function meRoutes({ users, limiter }: { users: UserRepository; limiter: R
           return c.json(apiError("email_taken", "That Email belongs to someone else"), 409);
         }
         logger.info("Email changed");
-        return c.json({ email } satisfies MeResponse, 200);
+        return c.json({ email, admin: users.roleOf(id) === "admin" } satisfies MeResponse, 200);
       },
     );
 }

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  AdminOverview,
   CardHistoryResponse,
   CardListResponse,
   DECK_CARDS_MAX,
@@ -28,8 +29,24 @@ import {
   studyDaysBetween,
 } from "@banki/shared";
 import { HISTORY_MODELS } from "../seed/history";
-import { CAPITAL_CARDS, SEED_IDS, SEED_NOW, capitalCardId, fullDeckCardId } from "../seed/seed-ids";
-import { EMAIL, ORIGIN, PASSWORD, bootApps, cookiesFrom, get, signIn } from "../testing/app";
+import {
+  CAPITAL_CARDS,
+  SEED_IDS,
+  SEED_NOW,
+  SEED_OTHER_EMAIL,
+  capitalCardId,
+  fullDeckCardId,
+} from "../seed/seed-ids";
+import {
+  EMAIL,
+  ORIGIN,
+  PASSWORD,
+  bootApps,
+  cookiesFrom,
+  get,
+  invite,
+  signIn,
+} from "../testing/app";
 import { runCli } from "../testing/cli";
 
 // These run the real CLI in a child process against a temporary data
@@ -215,6 +232,89 @@ describe("banki seed's Macros", () => {
     for (const macro of ["\\norm{", "\\abs{", "\\eps", "\\d "]) {
       expect(sides.join("\n")).toContain(macro);
     }
+  });
+});
+
+describe("banki seed's second User and Invite", () => {
+  test("holds a second User, joined before the seed time, and one pending Invite with a note", async () => {
+    await setup();
+    await seed({ BANKI_SEED_NOW: "2027-01-11T12:00:00.000Z" });
+
+    const { app } = boot();
+    const res = await get(app, "/api/admin", cookiesFrom(await signIn(app)));
+    const { users, invites } = AdminOverview.parse(await res.json());
+
+    expect(users.map(({ email, admin }) => ({ email, admin }))).toEqual([
+      { email: EMAIL, admin: true },
+      { email: SEED_OTHER_EMAIL, admin: false },
+    ]);
+    expect(users[1]).toMatchObject({
+      id: SEED_IDS.otherUser.id,
+      joinedAt: "2026-12-16T12:00:00.000Z",
+      resetLinkExpiresAt: null,
+    });
+    expect(invites).toEqual([
+      {
+        id: SEED_IDS.invite,
+        note: "for Marek",
+        createdAt: "2027-01-09T09:40:00.000Z",
+        expiresAt: "2027-01-16T09:40:00.000Z",
+      },
+    ]);
+  });
+
+  test("keeps the Invite pending at a seed time long past, such as the ui script's", async () => {
+    await setup();
+    await seed({ BANKI_SEED_NOW: SEED_NOW });
+
+    const { app } = boot();
+    const res = await get(app, "/api/admin", cookiesFrom(await signIn(app)));
+    const { users, invites } = AdminOverview.parse(await res.json());
+
+    expect(users[1]?.joinedAt).toBe("2026-09-30T12:00:00.000Z");
+    expect(invites.map((one) => one.id)).toEqual([SEED_IDS.invite]);
+  });
+
+  test("gives the second User Decks of their own, which the Admin never sees", async () => {
+    await setup();
+    await seed();
+
+    const { app } = boot();
+    const res = await get(app, "/api/decks", cookiesFrom(await signIn(app)));
+    const mine = DeckListResponse.parse(await res.json()).map((deck) => deck.id);
+    const sqlite = new SQLite(join(dataDir(), "banki.db"), { readonly: true });
+    const theirs = sqlite
+      .query<{ id: string }, [string]>("SELECT id FROM deck WHERE user_id = ? ORDER BY id")
+      .all(SEED_IDS.otherUser.id)
+      .map((deck) => deck.id);
+    sqlite.close();
+
+    expect(theirs).toEqual(Object.values(SEED_IDS.otherUser.decks).toSorted());
+    expect(mine.filter((id) => theirs.includes(id))).toEqual([]);
+  });
+
+  test("lets no one sign in as the second User", async () => {
+    await setup();
+    await seed();
+
+    const { app } = boot();
+
+    expect((await signIn(app, { email: SEED_OTHER_EMAIL })).status).toBe(401);
+  });
+
+  test("refuses to seed when another User is there already, and seeds nothing", async () => {
+    await setup();
+    const { app, close } = boot();
+    await invite(app, cookiesFrom(await signIn(app)), { email: "someone@example.com" });
+    close();
+
+    const result = await seed();
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("nothing was seeded");
+    const { app: after } = boot();
+    const res = await get(after, "/api/decks", cookiesFrom(await signIn(after)));
+    expect(DeckListResponse.parse(await res.json())).toEqual([]);
   });
 });
 

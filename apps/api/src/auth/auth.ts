@@ -55,7 +55,14 @@ export function authOptions({
     trustedOrigins: [config.origin],
     secret,
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
-    user: { modelName: "user" },
+    user: {
+      modelName: "user",
+      additionalFields: {
+        // The Admin, or a User like any other (ADR-0037). Banki sets it
+        // itself, never from a request: `input: false`.
+        role: { type: ["admin", "user"], required: true, defaultValue: "user", input: false },
+      },
+    },
     session: {
       modelName: "auth_session",
       expiresIn: 30 * DAY_SECONDS,

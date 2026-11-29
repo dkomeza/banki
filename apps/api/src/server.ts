@@ -52,6 +52,7 @@ function start() {
       removeExpired: () => app.removeExpiredDeletions(),
       sweepImages: () => app.sweepImages(),
       sweepImports: () => app.sweepImports(),
+      sweepLinks: () => app.sweepLinks(),
     });
     return {
       server,

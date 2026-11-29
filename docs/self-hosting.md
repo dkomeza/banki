@@ -116,7 +116,7 @@ Or interactively, answering its questions: `docker compose run --rm api bun run 
 docker compose exec -it api bun run banki reset-password
 ```
 
-Or, from a script, `printf '%s\n' "$NEW_PASSWORD" | docker compose exec -T api bun run banki reset-password --password-stdin`. Either way it signs out every device. See [Resetting the Password](development.md#resetting-the-password).
+Or, from a script, `printf '%s\n' "$NEW_PASSWORD" | docker compose exec -T api bun run banki reset-password --password-stdin`. Either way it signs out every device. With several Users, add `--email <Email>`. See [Resetting the Password](development.md#resetting-the-password).
 
 ## Upgrading
 

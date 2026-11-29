@@ -72,7 +72,7 @@ function storedRow() {
 function graderSettings(encryptionKey?: string) {
   const database = openDatabase(dataDir());
   try {
-    const user = createUserRepository(database.db).find();
+    const user = createUserRepository(database.db).findAdmin();
     if (user === undefined) throw new Error("No User");
     const cipher = createApiKeyCipher(loadEncryptionKey({ dataDir: dataDir(), encryptionKey }));
     return createSettingsRepository(database.db, cipher).graderSettings(user.id);

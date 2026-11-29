@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import {
   ApiError,
   CardResponse,
+  CreateInviteResponse,
   DeckResponse,
   FolderResponse,
   type GradeResponse,
@@ -25,7 +26,7 @@ import { createImageRepository } from "../repositories/images";
 import { createImportRepository } from "../repositories/imports";
 import { resetProgress } from "../repositories/progress-resets";
 import { createReviewRepository } from "../repositories/reviews";
-import { ORIGIN, createTestApp, setUp } from "../testing/app";
+import { ORIGIN, createTestApp, invite, setUp } from "../testing/app";
 import { insertOtherUser } from "../testing/other-user";
 import { makeZip } from "../testing/zip";
 
@@ -69,6 +70,15 @@ type Case = { names: string; call: (ids: Ids) => Call };
 /** A route that names no record: there is no other User's to give it. */
 const NAMES_NO_RECORD = "names no record";
 
+/** What an Admin route can name: a User other than the Admin, and a pending Invite. */
+type AdminIds = { user: string; invite: string };
+
+/**
+ * A route only the Admin reaches (ADR-0037): signed in as a User who isn't,
+ * it answers exactly as an unknown path does, and changes nothing.
+ */
+type AdminOnly = { adminOnly: (ids: AdminIds) => Call };
+
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const card = (front: string, back = "b") => ({ front, back, tags: [], gradingNotes: null });
 const cardFile = (cards: unknown[]) =>
@@ -91,6 +101,9 @@ let cookie: string;
 let mine: { deck: string; folder: string; card: string; deletion: string };
 let theirs: Ids;
 let theirUserId: string;
+/** A signed-in User who isn't the Admin, and what Admin routes can name. */
+let member: string;
+let adminIds: AdminIds;
 const UNKNOWN: Ids = {
   folder: randomUUID(),
   innerFolder: randomUUID(),
@@ -116,7 +129,23 @@ const openRouterFetch: OpenRouterFetch = async (url) => {
  * Every signed-in route, as `"METHOD /path"` the way Hono lists it, and each
  * way it names a record, or `NAMES_NO_RECORD`.
  */
-const ROUTES: Record<string, readonly Case[] | typeof NAMES_NO_RECORD> = {
+const ROUTES: Record<string, readonly Case[] | typeof NAMES_NO_RECORD | AdminOnly> = {
+  "GET /api/admin": { adminOnly: () => ({ method: "GET", path: "/api/admin" }) },
+  "POST /api/admin/invites": {
+    adminOnly: () => ({ method: "POST", path: "/api/admin/invites", json: { note: "x" } }),
+  },
+  "DELETE /api/admin/invites/:id": {
+    adminOnly: (ids) => ({ method: "DELETE", path: `/api/admin/invites/${ids.invite}` }),
+  },
+  "POST /api/admin/users/:id/reset-link": {
+    adminOnly: (ids) => ({ method: "POST", path: `/api/admin/users/${ids.user}/reset-link` }),
+  },
+  "DELETE /api/admin/users/:id/reset-link": {
+    adminOnly: (ids) => ({ method: "DELETE", path: `/api/admin/users/${ids.user}/reset-link` }),
+  },
+  "DELETE /api/admin/users/:id": {
+    adminOnly: (ids) => ({ method: "DELETE", path: `/api/admin/users/${ids.user}` }),
+  },
   "POST /api/auth/change-password": NAMES_NO_RECORD,
   "GET /api/me": NAMES_NO_RECORD,
   "POST /api/me/email": NAMES_NO_RECORD,
@@ -538,9 +567,9 @@ const signedInRoutes = (app: Routed) => [
 /** The app's signed-in routes `ROUTES` doesn't list. */
 const unlisted = (app: Routed) => signedInRoutes(app).filter((route) => !(route in ROUTES));
 
-/** Sends `call` as the signed-in User; answers its status and its body, byte for byte. */
-async function send({ method, path, json, raw }: Call) {
-  const headers: Record<string, string> = { origin: ORIGIN, cookie };
+/** Sends `call` as the signed-in User, or as `as`; answers its status and its body, byte for byte. */
+async function send({ method, path, json, raw }: Call, as = cookie) {
+  const headers: Record<string, string> = { origin: ORIGIN, cookie: as };
   let body: string | Uint8Array | undefined;
   if (json !== undefined) {
     headers["content-type"] = "application/json";
@@ -716,6 +745,11 @@ beforeAll(async () => {
     .parse(await sendOk("DELETE", `/api/cards/${gone.id}`));
   mine = { deck: deck.id, folder: folder.id, card: myCard.id, deletion: deletionId };
   theirs = makeTheirs();
+  member = await invite(booted.app, cookie, { email: "member@example.com" });
+  const made = CreateInviteResponse.parse(
+    await sendOk("POST", "/api/admin/invites", { note: "pending" }),
+  );
+  adminIds = { user: theirUserId, invite: made.invite.id };
 });
 
 afterAll(() => {
@@ -741,8 +775,28 @@ describe("the isolation table", () => {
 });
 
 const CASES = Object.entries(ROUTES).flatMap(([route, cases]) =>
-  cases === NAMES_NO_RECORD ? [] : cases.map((one) => ({ route, ...one })),
+  cases === NAMES_NO_RECORD || "adminOnly" in cases ? [] : cases.map((one) => ({ route, ...one })),
 );
+
+const ADMIN_CASES = Object.entries(ROUTES).flatMap(([route, cases]) =>
+  cases !== NAMES_NO_RECORD && "adminOnly" in cases ? [{ route, call: cases.adminOnly }] : [],
+);
+
+describe.each(ADMIN_CASES)("$route as a User who isn't the Admin", ({ call }) => {
+  test("answers as an unknown path does, and changes nothing", async () => {
+    const before = await sendOk("GET", "/api/admin");
+    const rows = theirRows();
+
+    const asMember = await send(call(adminIds), member);
+    const unknown = await send({ ...call(adminIds), path: "/api/no-such-path" }, member);
+
+    expect(asMember).toEqual(unknown);
+    expect(asMember.status).toBe(404);
+    expect(ApiError.parse(JSON.parse(asMember.body)).error.code).toBe("not_found");
+    expect(await sendOk("GET", "/api/admin")).toEqual(before);
+    expect(theirRows()).toEqual(rows);
+  });
+});
 
 describe.each(CASES)("$route with $names", ({ call }) => {
   test("answers as for an unknown one, and changes nothing of theirs", async () => {

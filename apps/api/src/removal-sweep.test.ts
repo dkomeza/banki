@@ -5,6 +5,7 @@ test("sweeps at once, then every interval, until it is stopped, outlasting a run
   let runs = 0;
   let imageSweeps = 0;
   let importSweeps = 0;
+  let linkSweeps = 0;
   const stop = startRemovalSweep(
     {
       removeExpired: () => {
@@ -19,7 +20,12 @@ test("sweeps at once, then every interval, until it is stopped, outlasting a run
       },
       sweepImports: () => {
         importSweeps += 1;
+        if (importSweeps === 2) throw new Error("EBUSY");
         return 1;
+      },
+      sweepLinks: () => {
+        linkSweeps += 1;
+        return { invites: 1, resetLinks: 0 };
       },
     },
     20,
@@ -35,6 +41,8 @@ test("sweeps at once, then every interval, until it is stopped, outlasting a run
   expect(imageSweeps).toBe(stoppedAt);
   // Nor does an images' sweep that throws stop the Imports' after it.
   expect(importSweeps).toBe(stoppedAt);
+  // Nor does an Imports' sweep that throws stop the links' after it.
+  expect(linkSweeps).toBe(stoppedAt);
 
   await Bun.sleep(50);
   expect(runs).toBe(stoppedAt);

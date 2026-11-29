@@ -1,4 +1,4 @@
-import { ApiError } from "@banki/shared";
+import { ApiError, CreateInviteResponse } from "@banki/shared";
 import { afterEach, beforeEach, setSystemTime } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -137,6 +137,24 @@ export async function setUp(
   if (setupToken === undefined) throw new Error("This app has no Setup token");
   const res = await post(app, "/api/setup", { token: setupToken.value, email, password });
   if (res.status !== 204) throw new Error(`Setup answered ${res.status}: ${await res.text()}`);
+  return cookiesFrom(res);
+}
+
+/**
+ * Makes an Invite as the Admin signed in with `adminCookie` and accepts it
+ * with `email` and `password`; answers the new User's signed-in cookie.
+ */
+export async function invite(
+  app: App,
+  adminCookie: string,
+  { email, password = PASSWORD }: { email: string; password?: string },
+) {
+  const made = await send(app, "POST", "/api/admin/invites", {}, adminCookie);
+  if (made.status !== 201) throw new Error(`Making an Invite answered ${made.status}`);
+  const { url } = CreateInviteResponse.parse(await made.json());
+  const token = url.slice(url.lastIndexOf("/") + 1);
+  const res = await post(app, "/api/invites/accept", { token, email, password });
+  if (res.status !== 204) throw new Error(`Accepting answered ${res.status}: ${await res.text()}`);
   return cookiesFrom(res);
 }
 

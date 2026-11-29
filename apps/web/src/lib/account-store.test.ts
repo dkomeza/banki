@@ -46,12 +46,15 @@ describe("the app's account lock", () => {
 describe("applyEmailChange", () => {
   test("puts the new Email in the cache, where the sidebar and the card read it", async () => {
     const queryClient = new QueryClient();
-    queryClient.setQueryData(meQueryOptions.queryKey, { email: "old@example.com" });
+    queryClient.setQueryData(meQueryOptions.queryKey, { email: "old@example.com", admin: true });
     queryClient.setQueryData(signedInQueryKey, { email: "old@example.com" });
 
     await applyEmailChange(queryClient, "new@example.com");
 
-    expect(queryClient.getQueryData(meQueryOptions.queryKey)).toEqual({ email: "new@example.com" });
+    expect(queryClient.getQueryData(meQueryOptions.queryKey)).toEqual({
+      email: "new@example.com",
+      admin: true,
+    });
     expect(queryClient.getQueryData(signedInQueryKey)).toEqual({
       email: "new@example.com",
     });
@@ -59,15 +62,17 @@ describe("applyEmailChange", () => {
 
   test("a read of the old Email still on its way can't overwrite the new one", async () => {
     const queryClient = new QueryClient();
-    const read = deferred<{ email: string }>();
+    const read = deferred<{ email: string; admin: boolean }>();
     void queryClient
       .fetchQuery({ queryKey: meQueryOptions.queryKey, queryFn: () => read.promise })
       .catch(() => {});
 
     await applyEmailChange(queryClient, "new@example.com");
-    read.settle({ email: "old@example.com" });
+    read.settle({ email: "old@example.com", admin: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(queryClient.getQueryData(meQueryOptions.queryKey)).toEqual({ email: "new@example.com" });
+    expect(queryClient.getQueryData(meQueryOptions.queryKey)).toMatchObject({
+      email: "new@example.com",
+    });
   });
 });

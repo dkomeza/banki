@@ -147,7 +147,24 @@ export const SEED_IDS = {
     /** The undone Import's Undo. */
     verbos: "5eed0000-0000-4000-8000-0000000de00a",
   },
+  /**
+   * The second User (ADR-0037), `SEED_OTHER_EMAIL`, whom no one can sign in
+   * as, and their Decks, which the Admin never sees.
+   */
+  otherUser: {
+    id: "5eed0000-0000-4000-8000-00000000b001",
+    decks: {
+      italian: "5eed0000-0000-4000-8000-00000000b0d1",
+      anatomy: "5eed0000-0000-4000-8000-00000000b0d2",
+      driving: "5eed0000-0000-4000-8000-00000000b0d3",
+    },
+  },
+  /** The one pending Invite, "for Marek", whose token no one knows. */
+  invite: "5eed0000-0000-4000-8000-00000000e001",
 } as const;
+
+/** The second seeded User's Email. */
+export const SEED_OTHER_EMAIL = "ola@example.com";
 
 /** The full seed Deck's `n`th Card's ID, from 1 (the oldest) to 1,000. */
 export const fullDeckCardId = (n: number) =>

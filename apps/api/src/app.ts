@@ -18,6 +18,8 @@ import { createDeletionRepository } from "./repositories/deletions";
 import { createHealthRepository } from "./repositories/health";
 import { createImageRepository } from "./repositories/images";
 import { createImportRepository } from "./repositories/imports";
+import { createInviteRepository } from "./repositories/invites";
+import { createResetLinkRepository } from "./repositories/reset-links";
 import { createReviewRepository } from "./repositories/reviews";
 import { createFolderRepository } from "./repositories/folders";
 import { createSettingsRepository } from "./repositories/settings";
@@ -26,6 +28,7 @@ import { createPlanRepository } from "./repositories/plans";
 import { createStudyRepository } from "./repositories/study";
 import { createTuningRepository } from "./repositories/tuning";
 import { createUserRepository } from "./repositories/user";
+import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { cardRoutes, deckCardRoutes } from "./routes/cards";
 import { deckRoutes } from "./routes/decks";
@@ -37,6 +40,7 @@ import { gradeRoutes } from "./routes/grade";
 import { healthRoutes } from "./routes/health";
 import { imageRoutes } from "./routes/images";
 import { deckImportRoutes, importRoutes } from "./routes/imports";
+import { inviteRoutes, resetLinkRoutes } from "./routes/links";
 import { meRoutes } from "./routes/me";
 import { planRoutes } from "./routes/plans";
 import { schemaRoutes } from "./routes/schemas";
@@ -62,6 +66,10 @@ export const PUBLIC_ROUTES: PublicRoutes = new Set([
   "POST /api/auth/sign-out",
   "GET /api/auth/get-session",
   "GET /api/schemas/card-file-v1.json",
+  "POST /api/invites/check",
+  "POST /api/invites/accept",
+  "POST /api/reset-links/check",
+  "POST /api/reset-links/use",
 ]);
 
 /** A limiter of attempts at something that takes the Password, as strict as sign-in's. */
@@ -126,7 +134,11 @@ export function createApp(
     importsDirOf(config.dataDir),
     uploadsDirOf(config.dataDir),
   );
+  const invites = createInviteRepository(database.db);
+  const resetLinks = createResetLinkRepository(database.db);
   const auth = createAuth({ db: database.db, config, secret });
+  // Checking a link, accepting an Invite and using a Reset link share one limit, sign-in's.
+  const linkLimiter = signInLimiter();
   const setupToken: SetupToken | undefined = users.exists() ? undefined : createSetupToken();
 
   const app = new Hono()
@@ -152,6 +164,21 @@ export function createApp(
     .route("/api/setup", setupRoutes({ auth, users, setupToken, limiter: signInLimiter() }))
     .route("/api/auth", authRoutes({ auth, config }))
     .route("/api/me", meRoutes({ users, limiter: signInLimiter() }))
+    .route("/api/invites", inviteRoutes({ auth, invites, limiter: linkLimiter }))
+    .route("/api/reset-links", resetLinkRoutes({ auth, resetLinks, limiter: linkLimiter }))
+    .route(
+      "/api/admin",
+      adminRoutes({
+        users,
+        invites,
+        resetLinks,
+        config,
+        dirs: {
+          uploadsDir: uploadsDirOf(config.dataDir),
+          importsDir: importsDirOf(config.dataDir),
+        },
+      }),
+    )
     .route("/api/settings", settingsRoutes({ settings, openRouterFetch }))
     .route("/api/statistics", statisticsRoutes({ statistics }))
     .route("/api/tuning", tuningRoutes({ tuning }))
@@ -191,6 +218,11 @@ export function createApp(
     sweepImages: (now?: Date) => images.sweep(now),
     /** Removes the Imports never confirmed, with their staged files, once 24 hours old. */
     sweepImports: (now?: Date) => imports.sweep(now),
+    /** Deletes the Invites and Reset links that have expired. */
+    sweepLinks: (now?: Date) => ({
+      invites: invites.sweep(now),
+      resetLinks: resetLinks.sweep(now),
+    }),
     close: database.close,
   };
 }

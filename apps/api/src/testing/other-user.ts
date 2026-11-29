@@ -5,8 +5,9 @@ import type { Queryable } from "../db/database";
 export const OTHER_USER_ID = "other";
 
 /**
- * Inserts another User, straight into the database, beside the one Setup made:
- * the app can't make a second one yet (BAN-118). Answers their ID.
+ * Inserts another User, straight into the database, beside the one Setup
+ * made, with no Password, so they never sign in: quicker than an Invite.
+ * Answers their ID.
  */
 export function insertOtherUser(db: Queryable, id = OTHER_USER_ID): string {
   db.run(
