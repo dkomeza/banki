@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { openDatabase } from "../db/database";
 import { card as cardTable } from "../db/schema";
 import { createDeckRepository } from "../repositories/decks";
-import { type App, bootApps, codeOf, get, send, setUp } from "../testing/app";
+import { type App, bootApps, codeOf, get, nextMillisecond, send, setUp } from "../testing/app";
 import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
@@ -89,7 +89,19 @@ async function createCards(app: App, cookie: string, deckId: string, count: numb
   return cards;
 }
 
+/** Writes `count` Cards in the Deck a millisecond apart, so the Queue has them in the order written; answers them. */
+async function createCardsApart(app: App, cookie: string, deckId: string, count: number) {
+  const cards = [];
+  for (let i = 0; i < count; i++) {
+    nextMillisecond();
+    cards.push(await createCard(app, cookie, deckId, `card ${i}`));
+  }
+  return cards;
+}
+
 describe("GET /api/decks/:deckId/study/next", () => {
+  afterEach(() => setSystemTime());
+
   test("answers the next Card, its schedule, its kind and its Interval previews", async () => {
     const { app, cookie, deckId } = await signedIn();
     const card = await createCard(app, cookie, deckId);
@@ -197,8 +209,8 @@ describe("GET /api/decks/:deckId/study/next", () => {
   test("takes its positions from the counters, 0 when left out", async () => {
     const { app, cookie, deckId } = await signedIn();
     // Two new Cards, oldest first; no reviews, so the counters only say how many are left.
-    const first = await createCard(app, cookie, deckId, "first");
-    await createCard(app, cookie, deckId, "second");
+    const [first] = await createCardsApart(app, cookie, deckId, 2);
+    if (first === undefined) throw new Error("No Cards");
 
     expect((await nextOf(app, cookie, deckId))?.card.id).toBe(first.id);
     expect((await nextOf(app, cookie, deckId, "?reviewsShown=0&newShown=0"))?.card.id).toBe(
@@ -289,9 +301,13 @@ describe("GET /api/decks/:deckId/study/next", () => {
   describe("the Learning limit", () => {
     test("pauses New cards while that many Cards are in learning, read on every call", async () => {
       const { app, cookie, deckId } = await signedIn();
-      const cards = await createCards(app, cookie, deckId, 6);
-      // Five of them into their learning steps, due again in a minute.
-      for (const card of cards.slice(0, 5)) await rate(app, cookie, card.id, "again");
+      const cards = await createCardsApart(app, cookie, deckId, 6);
+      // Five of them into their learning steps, due again in a minute, a millisecond apart,
+      // so the first is due soonest.
+      for (const card of cards.slice(0, 5)) {
+        nextMillisecond();
+        await rate(app, cookie, card.id, "again");
+      }
       const fifth = cards[4]?.id ?? "";
       const query = `?newShown=5&after=${fifth}`;
 

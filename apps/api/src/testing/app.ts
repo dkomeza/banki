@@ -1,5 +1,5 @@
 import { ApiError } from "@banki/shared";
-import { afterEach, beforeEach } from "bun:test";
+import { afterEach, beforeEach, setSystemTime } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -82,6 +82,15 @@ export function bootApps() {
     },
   };
 }
+
+/**
+ * Freezes the clock a millisecond past what it reads, so what is written next
+ * is strictly later than what came before. Cards written in one millisecond
+ * tie on when they were written, and a tie goes by their random IDs, so a test
+ * that writes several through the API in a row, and counts on their order,
+ * steps the clock before each. The test resets it with `setSystemTime()`.
+ */
+export const nextMillisecond = () => setSystemTime(new Date(Date.now() + 1));
 
 /** OpenRouter as a test sees it by default: never reachable. */
 export const unreachableOpenRouter: OpenRouterFetch = async () => {
