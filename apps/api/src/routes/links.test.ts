@@ -248,6 +248,32 @@ describe("a Reset link", () => {
   });
 });
 
+describe("a token that can't be a link's", () => {
+  test.each([
+    ["far too long", "x".repeat(10_000)],
+    ["one character too long", "A".repeat(44)],
+    ["with characters a token never has", "!".repeat(43)],
+    ["empty", ""],
+  ])("%s, answers as any dead link on check, accept and use", async (_, token) => {
+    const { app } = await setUpApp();
+
+    expect(await answer(await checkInvite(app, token))).toEqual(DEAD);
+    expect(await answer(await accept(app, token))).toEqual(DEAD);
+    expect(await answer(await checkReset(app, token))).toEqual(DEAD);
+    expect(await answer(await useReset(app, token))).toEqual(DEAD);
+  });
+
+  test("still counts against the limit", async () => {
+    const { app } = await setUpApp();
+    const ip = freshIp();
+    const long = "x".repeat(500);
+
+    for (let n = 0; n < 5; n++) expect((await checkInvite(app, long, ip)).status).toBe(410);
+
+    expect((await checkInvite(app, long, ip)).status).toBe(429);
+  });
+});
+
 describe("the links' rate limit", () => {
   test("is sign-in's, 5 a minute per client IP, shared by checking and using links, with Retry-After", async () => {
     const { app, admin } = await setUpApp();

@@ -66,8 +66,11 @@ export type CreateInviteResponse = z.infer<typeof CreateInviteResponse>;
 export const ResetLinkResponse = z.object({ url: z.string(), expiresAt: z.string() });
 export type ResetLinkResponse = z.infer<typeof ResetLinkResponse>;
 
-/** A link's token, as its page sends it. Never longer than a real one by much. */
-const LinkToken = z.string().max(128);
+/**
+ * A link's token, as its page sends it: any string. One that can't be a real
+ * token, too long or malformed, answers as any dead link does.
+ */
+const LinkToken = z.string();
 
 /** The body of `POST /api/invites/check` and `POST /api/reset-links/check`. */
 export const CheckLinkRequest = z.object({ token: LinkToken });

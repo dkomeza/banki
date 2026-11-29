@@ -10,8 +10,9 @@ import { generateId } from "better-auth";
 import { hashPassword } from "better-auth/crypto";
 import { type Context, Hono } from "hono";
 import { validator } from "hono/validator";
-import type { z } from "zod";
+import { z } from "zod";
 import type { Auth } from "../auth/auth";
+import { isLinkToken } from "../auth/link-token";
 import { signInHere } from "../auth/sign-in-here";
 import { clientIp } from "../http/client-ip";
 import { apiError } from "../http/errors";
@@ -33,9 +34,18 @@ const deadLink = (c: Context) => {
   return c.json(apiError("dead_link", DEAD_LINK_MESSAGE), 410);
 };
 
-/** A JSON body parsed by `schema`, or 400: `invalid_email` for its Email, else `invalid_request`. */
+/** The part of a link request every body has, to look at its token before anything else. */
+const HasToken = z.object({ token: z.string() });
+
+/**
+ * A JSON body parsed by `schema`. A token that can't be a real one, too long
+ * or malformed, answers as any dead link does; anything else wrong is a 400,
+ * `invalid_email` for its Email, else `invalid_request`.
+ */
 const body = <T extends z.ZodType>(schema: T) =>
   validator("json", (value, c): z.infer<T> | Response => {
+    const token = HasToken.safeParse(value);
+    if (token.success && !isLinkToken(token.data.token)) return deadLink(c);
     const parsed = schema.safeParse(value);
     if (parsed.success) return parsed.data;
     return parsed.error.issues.some((issue) => issue.path[0] === "email")
