@@ -8,6 +8,7 @@ import { dropDeckMacrosSavers } from "./deck-macros";
 import { dropDeckRetentionSavers } from "./deck-retention";
 import { dropSettingsSaver } from "./settings-store";
 import { signOut } from "./sign-out";
+import { signedInQueryKey } from "./signed-in-key";
 import { forgetSignedInUser } from "./user-cache";
 
 /**
@@ -33,9 +34,11 @@ export function useSignOut({ stay = false }: { stay?: boolean } = {}) {
         dropDeckMacrosSavers(queryClient);
         dropDeckAnswerModeSavers(queryClient);
         dropDeckCardPromptSavers(queryClient);
-        // Nothing of this User's stays for whoever signs in next in this tab.
-        forgetSignedInUser(queryClient);
+        queryClient.setQueryData(signedInQueryKey, null);
+        // Off the page first, so nothing still showing asks for this User's
+        // data again, then nothing of theirs stays for whoever signs in next.
         if (!stay) await navigate({ to: "/login" });
+        forgetSignedInUser(queryClient);
       },
     );
     setFailed(!ok);

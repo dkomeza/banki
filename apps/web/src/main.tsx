@@ -32,11 +32,13 @@ setUnauthorizedHandler(
   createUnauthorizedHandler({
     isSignedIn: () => checkSignedIn(queryClient),
     goToSignIn: () => {
-      // Nothing of the User who was signed in stays for whoever signs in next.
-      forgetSignedInUser(queryClient);
       const { pathname, searchStr, hash } = router.state.location;
       const here = `${pathname}${searchStr}${hash ? `#${hash}` : ""}`;
-      void router.navigate({ href: loginHref(here) });
+      // Off the page first, so nothing still showing asks for the User's data
+      // again, then nothing of theirs stays for whoever signs in next.
+      void router
+        .navigate({ href: loginHref(here) })
+        .finally(() => forgetSignedInUser(queryClient));
     },
   }),
 );
