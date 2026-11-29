@@ -113,8 +113,8 @@ function ratingFor(state: string, roll: number): Rating {
 
 /**
  * Writes World capitals' Cards and their history, timed relative to `now`.
- * `before(at)` is called ahead of each Session at `at`, so the Seed data's
- * other Reviews can take their places in the Write order among these.
+ * `before(at)` is called ahead of each Session and each Review at `at`, so the
+ * Seed data's other Reviews can take their places in the Write order among these.
  */
 export function historySeed(
   db: Queryable,
@@ -150,6 +150,8 @@ export function historySeed(
   let deletedDone = false;
 
   const rate = (cardId: string, at: number, state: string) => {
+    // A Session runs up to an hour, so another Review may fall inside it.
+    before(new Date(at));
     const rating = ratingFor(state, rand());
     const durationMs = Math.min(
       REVIEW_CAP_MS,

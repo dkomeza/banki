@@ -722,22 +722,27 @@ describe("banki seed's Reviews", () => {
     ]);
   });
 
-  test("take their places in the Write order oldest first, with the Progress resets", async () => {
-    await setup();
-    await seed();
+  // The second seed time puts today's World capitals Session over el
+  // desayuno's Review two hours ago, which must still land inside it.
+  test.each([[undefined], ["2026-11-29T16:28:31.429Z"]])(
+    "take their places in the Write order oldest first, with the Progress resets (seed time %p)",
+    async (seedNow) => {
+      await setup();
+      await seed(seedNow === undefined ? {} : { BANKI_SEED_NOW: seedNow });
 
-    const sqlite = new SQLite(join(dataDir(), "banki.db"), { readonly: true });
-    const moments = sqlite
-      .query<{ at: number }, []>(
-        "SELECT reviewed_at AS at, seq FROM review UNION ALL SELECT reset_at AS at, seq FROM progress_reset ORDER BY seq",
-      )
-      .all()
-      .map((r) => r.at);
-    sqlite.close();
+      const sqlite = new SQLite(join(dataDir(), "banki.db"), { readonly: true });
+      const moments = sqlite
+        .query<{ at: number }, []>(
+          "SELECT reviewed_at AS at, seq FROM review UNION ALL SELECT reset_at AS at, seq FROM progress_reset ORDER BY seq",
+        )
+        .all()
+        .map((r) => r.at);
+      sqlite.close();
 
-    expect(moments.length).toBeGreaterThan(1);
-    expect(moments).toEqual(moments.toSorted((a, b) => a - b));
-  });
+      expect(moments.length).toBeGreaterThan(1);
+      expect(moments).toEqual(moments.toSorted((a, b) => a - b));
+    },
+  );
 
   test("give el desayuno a history over several days, of both kinds, with a Progress reset, and leave its memory state as its three newest Ratings give it", async () => {
     await setup();
