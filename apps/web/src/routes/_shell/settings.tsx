@@ -1,8 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { ShieldCheck } from "lucide-react";
 import { Page } from "@/components/page";
 import { AccountCard } from "@/components/settings/account-card";
 import { AdvancedCard } from "@/components/settings/advanced-card";
 import { AppVersion } from "@/components/settings/app-version";
+import { OUTLINE_PILL } from "@/components/settings/parts";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { EditorCard } from "@/components/settings/editor-card";
 import { GradingCard } from "@/components/settings/grading-card";
 import { MacrosCard } from "@/components/settings/macros-card";
@@ -47,9 +51,24 @@ function SettingsPage() {
       <div className="lg:grid lg:grid-cols-[2rem_minmax(0,1fr)] lg:gap-8">
         <SectionIndex label="Settings sections" sections={SECTIONS} />
         <div className="flex flex-col gap-8 lg:gap-10">
-          <h1 className="text-[2.25rem] leading-none font-semibold tracking-[-0.035em] lg:text-5xl">
-            Settings
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="flex-1 text-[2.25rem] leading-none font-semibold tracking-[-0.035em] lg:text-5xl">
+              Settings
+            </h1>
+            {/* PROTOTYPE (BAN-118), Variant c: below 1024 px, where there's no sidebar, the
+                way to the Admin screen, shown only to the Admin. */}
+            <Link
+              to="/admin"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg" }),
+                OUTLINE_PILL,
+                "text-foreground no-underline lg:hidden",
+              )}
+            >
+              <ShieldCheck aria-hidden />
+              Admin
+            </Link>
+          </div>
           <StudyDayCard />
           {/* Masonry from 768 px: cards fill the left column first, then the right, so
               the Tab order and the index follow what the eye reads. */}

@@ -6,6 +6,7 @@ import {
   House,
   type LucideIcon,
   Settings,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -66,8 +67,28 @@ function Sidebar() {
           ))}
         </ul>
       </nav>
-      <SignedInAs />
+      <div className="flex flex-col gap-0.5">
+        <AdminLink />
+        <SignedInAs />
+      </div>
     </aside>
+  );
+}
+
+/**
+ * PROTOTYPE (BAN-118), Variant c: the way to the Admin screen, by the
+ * account at the sidebar's foot, shown only to the Admin (always here: the
+ * prototype's User is the Admin).
+ */
+function AdminLink() {
+  return (
+    <Link
+      to="/admin"
+      className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-sidebar-foreground no-underline transition-colors motion-reduce:transition-none outline-none hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring focus-visible:outline-solid aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary"
+    >
+      <ShieldCheck aria-hidden className="size-4" />
+      Admin
+    </Link>
   );
 }
 
@@ -107,6 +128,10 @@ function TabBar() {
             to={to}
             activeOptions={{ exact: true, includeSearch: false }}
             {...activeProps(to, pathname)}
+            // PROTOTYPE (BAN-118), Variant c: on phones the Admin screen is reached from Settings.
+            {...(to === "/settings" && pathname === "/admin"
+              ? { "aria-current": "page" as const }
+              : {})}
             className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-muted-foreground no-underline transition-colors motion-reduce:transition-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-[current=page]:text-primary"
           >
             <Icon aria-hidden className="size-5" />
