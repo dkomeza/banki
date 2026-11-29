@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkResetLink, linkFailureMessage, submitResetLink } from "@/lib/links";
-import { signedInAfterLink } from "@/lib/signed-in";
+import { signedInAs } from "@/lib/signed-in";
 
 // A Reset link's page (ADR-0037): a new Password, twice. Using it signs that
 // User out everywhere, then in on this browser.
@@ -51,7 +51,7 @@ function ResetForm({ token, email }: { token: string; email: string }) {
     setError(undefined);
     const outcome = await submitResetLink({ token, password });
     if (outcome.ok) {
-      await signedInAfterLink(queryClient);
+      await signedInAs(queryClient).catch(() => false);
       await navigate({ to: "/", replace: true });
       return;
     }

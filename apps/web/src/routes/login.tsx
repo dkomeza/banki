@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { safeRedirect } from "@/lib/redirect";
-import { checkSignedIn } from "@/lib/signed-in";
+import { signedInAs } from "@/lib/signed-in";
 import { retryAfter, tryAgainIn } from "@/lib/setup";
 
 export const Route = createFileRoute("/login")({
@@ -43,7 +43,7 @@ function SignInPage() {
         setError(signInError(failure.status, retryAfterSeconds));
         return;
       }
-      await checkSignedIn(queryClient);
+      await signedInAs(queryClient);
       await navigate({ href: safeRedirect(redirect), replace: true });
     } catch {
       setError("Can't reach Banki. Check your connection and try again.");

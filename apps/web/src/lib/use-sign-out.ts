@@ -6,11 +6,9 @@ import { dropDeckCardPromptSavers } from "./card-prompt";
 import { dropDeckAnswerModeSavers } from "./deck-answer-mode";
 import { dropDeckMacrosSavers } from "./deck-macros";
 import { dropDeckRetentionSavers } from "./deck-retention";
-import { meQueryOptions } from "./me";
-import { settingsQueryOptions } from "./settings";
 import { dropSettingsSaver } from "./settings-store";
 import { signOut } from "./sign-out";
-import { signedInQueryOptions } from "./signed-in";
+import { forgetSignedInUser } from "./user-cache";
 
 /**
  * Signs this browser out and goes to `/login`, or says it couldn't. Whoever
@@ -29,15 +27,14 @@ export function useSignOut({ stay = false }: { stay?: boolean } = {}) {
     const ok = await signOut(
       () => authClient.signOut(),
       async () => {
-        queryClient.setQueryData(signedInQueryOptions.queryKey, null);
-        queryClient.removeQueries({ queryKey: meQueryOptions.queryKey });
         // The settings savers too, so the next sign-in starts clean.
         dropSettingsSaver(queryClient);
         dropDeckRetentionSavers(queryClient);
         dropDeckMacrosSavers(queryClient);
         dropDeckAnswerModeSavers(queryClient);
         dropDeckCardPromptSavers(queryClient);
-        queryClient.removeQueries({ queryKey: settingsQueryOptions().queryKey });
+        // Nothing of this User's stays for whoever signs in next in this tab.
+        forgetSignedInUser(queryClient);
         if (!stay) await navigate({ to: "/login" });
       },
     );

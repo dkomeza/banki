@@ -4,12 +4,13 @@ import { api } from "./api";
 import { authClient } from "./auth-client";
 import { ApiRequestError } from "./query";
 import { type SignedIn, signedInQueryKey } from "./signed-in-key";
+import { setupStatusQueryKey, startSignedIn } from "./user-cache";
 
 // Both are cached until something changes them: Setup, signing in or out, or
 // a 401 that re-checks the sign-in.
 
 export const setupStatusQueryOptions = queryOptions({
-  queryKey: ["setup-status"],
+  queryKey: setupStatusQueryKey,
   queryFn: async () => {
     const res = await api.api.setup.$get();
     if (!res.ok) throw new ApiRequestError(res.status);
@@ -34,11 +35,8 @@ export const checkSignedIn = async (queryClient: QueryClient) =>
   (await queryClient.fetchQuery({ ...signedInQueryOptions, staleTime: 0 })) !== null;
 
 /**
- * After an Invite or a Reset link signed this browser in as someone: starts
- * the cache afresh, Setup done, and reads who is signed in now.
+ * After a sign-in, Setup, an accepted Invite or a used Reset link signed this
+ * browser in: starts the cache afresh, Setup done, and reads who is signed in
+ * now (see startSignedIn).
  */
-export async function signedInAfterLink(queryClient: QueryClient) {
-  queryClient.clear();
-  queryClient.setQueryData(setupStatusQueryOptions.queryKey, { setUp: true });
-  await checkSignedIn(queryClient).catch(() => false);
-}
+export const signedInAs = (queryClient: QueryClient) => startSignedIn(queryClient, checkSignedIn);

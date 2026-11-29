@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type AcceptOutcome, acceptInvite, checkInvite, linkFailureMessage } from "@/lib/links";
-import { signedInAfterLink } from "@/lib/signed-in";
+import { signedInAs } from "@/lib/signed-in";
 
 // An Invite's page (ADR-0037): the invitee picks their own Email and Password
 // and becomes a User, signed in.
@@ -72,7 +72,7 @@ function InviteForm({ token }: { token: string }) {
     setError(undefined);
     const outcome = await acceptInvite({ token, email, password });
     if (outcome.ok) {
-      await signedInAfterLink(queryClient);
+      await signedInAs(queryClient).catch(() => false);
       await navigate({ to: "/", replace: true });
       return;
     }
