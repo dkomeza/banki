@@ -222,7 +222,7 @@ function restoreIn(
     const gone = tx
       .selectDistinct({ id: deck.id, name: deck.name })
       .from(card)
-      .innerJoin(deck, eq(deck.id, card.deckId))
+      .innerJoin(deck, and(eq(deck.id, card.deckId), eq(deck.userId, userId)))
       .where(and(stampedWith(card, userId, id), isNotNull(deck.deletedAt)))
       .orderBy(deck.name, deck.id)
       .get();
@@ -230,7 +230,7 @@ function restoreIn(
     const entering = tx
       .select({ deckId: card.deckId, count: sql<number>`count(*)`.mapWith(Number) })
       .from(card)
-      .innerJoin(deck, eq(deck.id, card.deckId))
+      .innerJoin(deck, and(eq(deck.id, card.deckId), eq(deck.userId, userId)))
       .where(stampedWith(card, userId, id))
       .groupBy(card.deckId)
       .orderBy(deck.name, deck.id)
@@ -361,7 +361,10 @@ export function createDeletionRepository(db: Queryable) {
                 deckMacros: deck.macros,
               })
               .from(card_import)
-              .innerJoin(deck, eq(deck.id, card_import.deckId))
+              .innerJoin(
+                deck,
+                and(eq(deck.id, card_import.deckId), eq(deck.userId, card_import.userId)),
+              )
               .where(and(eq(card_import.userId, userId), inArray(card_import.undoDeletionId, lone)))
               .all()
         ).map((row) => [row.deletionId, row]),
@@ -380,7 +383,7 @@ export function createDeletionRepository(db: Queryable) {
                 deckMacros: deck.macros,
               })
               .from(card)
-              .innerJoin(deck, eq(deck.id, card.deckId))
+              .innerJoin(deck, and(eq(deck.id, card.deckId), eq(deck.userId, card.userId)))
               .where(and(eq(card.userId, userId), inArray(card.deletionId, lone)))
               .all()
         ).map((row) => [row.deletionId, row]),

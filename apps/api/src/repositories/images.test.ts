@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql } from "drizzle-orm";
 import { type OpenedDatabase, openDatabase, uploadsDirOf } from "../db/database";
 import { applyMigrations } from "../db/migrate";
 import { image } from "../db/schema";
@@ -19,6 +18,7 @@ import { createDeckRepository } from "./decks";
 import { type DeletionRepository, createDeletionRepository } from "./deletions";
 import { type ImageRepository, createImageRepository, hasImages } from "./images";
 import { createUserRepository } from "./user";
+import { insertOtherUser } from "../testing/other-user";
 
 let tempDir: string;
 let uploads: string;
@@ -48,9 +48,7 @@ beforeEach(() => {
     email: "u@x.y",
     passwordHash: "h",
   });
-  opened.db.run(
-    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (${OTHER}, 'n', 'o@x.y', 1, 0, 0)`,
-  );
+  insertOtherUser(opened.db, OTHER);
   images = createImageRepository(opened.db, uploads);
   cards = createCardRepository(opened.db);
   deletions = createDeletionRepository(opened.db);
@@ -238,7 +236,7 @@ describe("sweep", () => {
     expect(kept(file)).toBe(false);
   });
 
-  test("doesn't count another User's Card as referring to the User's Image", () => {
+  test("doesn't count another User's Card as referring to the User's Image, nor serves it to them", () => {
     const { reference, file } = upload(48);
     const theirs = createDeckRepository(opened.db).create(OTHER, {
       name: "Theirs",
@@ -247,10 +245,32 @@ describe("sweep", () => {
     });
     if (typeof theirs === "string" || "deckFull" in theirs) throw new Error(JSON.stringify(theirs));
     cards.create(OTHER, theirs.id, { front: "f", back: `![](${reference})` });
+    expect(images.find(OTHER, file)).toBeUndefined();
 
     images.sweep(NOW);
 
     expect(kept(file)).toBe(false);
+  });
+
+  test("deletes each User's own unreferred Images, and keeps another User's they refer to", () => {
+    const mine = upload(48);
+    const theirs = upload(48, OTHER);
+    const theirsReferred = upload(48, OTHER);
+    const theirDeck = createDeckRepository(opened.db).create(OTHER, {
+      name: "Theirs",
+      description: null,
+      folderId: null,
+    });
+    if (typeof theirDeck === "string") throw new Error(theirDeck);
+    cards.create(OTHER, theirDeck.id, { front: "f", back: `![](${theirsReferred.reference})` });
+
+    expect(images.sweep(NOW)).toEqual({ images: 2, files: 0 });
+
+    expect([kept(mine.file), kept(theirs.file), kept(theirsReferred.file)]).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   test("deletes files with no row once they are 24 hours old, and leaves newer ones", () => {

@@ -392,7 +392,7 @@ export function createImportRepository(db: Queryable, importsDir: string, upload
           };
           tx.update(card_import)
             .set({ confirmedAt: now, preview: null, report })
-            .where(eq(card_import.id, id))
+            .where(and(eq(card_import.userId, userId), eq(card_import.id, id)))
             .run();
           return undefined;
         },
@@ -496,7 +496,7 @@ export function createImportRepository(db: Queryable, importsDir: string, upload
           if (taken.length === 0) return "nothing_to_undo";
           tx.update(card_import)
             .set({ undoneAt: now, undoDeletionId: deletionId })
-            .where(eq(card_import.id, id))
+            .where(and(eq(card_import.userId, userId), eq(card_import.id, id)))
             .run();
           return { deletionId, cards: taken.length };
         },

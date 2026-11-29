@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { type OpenedDatabase, importsDirOf, openDatabase, uploadsDirOf } from "../db/database";
 import { applyMigrations } from "../db/migrate";
 import { card, card_import, deck, folder } from "../db/schema";
@@ -12,6 +12,7 @@ import { type DeletionRepository, createDeletionRepository } from "./deletions";
 import { type FolderRepository, createFolderRepository } from "./folders";
 import { createImportRepository } from "./imports";
 import { createUserRepository } from "./user";
+import { insertOtherUser } from "../testing/other-user";
 
 let tempDir: string;
 let opened: OpenedDatabase;
@@ -30,10 +31,8 @@ beforeEach(() => {
   // Two Users, so scoping shows; Banki has one in practice.
   const users = createUserRepository(opened.db);
   users.createWithPassword({ userId: USER, accountId: "a1", email: "u@x.y", passwordHash: "h" });
-  opened.db.run(
-    // createWithPassword refuses a second User, so the other one goes in directly.
-    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (${OTHER}, 'n', 'o@x.y', 1, 0, 0)`,
-  );
+  // createWithPassword refuses a second User, so the other one goes in directly.
+  insertOtherUser(opened.db, OTHER);
   cards = createCardRepository(opened.db);
   decks = createDeckRepository(opened.db);
   folders = createFolderRepository(opened.db);
@@ -525,7 +524,7 @@ describe("removeExpired", () => {
 describe("an Import's Undo", () => {
   const NOW = at("2026-10-26T12:00:00.000Z");
 
-  /** Confirms an Import of `fronts` into `deckId` and undoes it as `deletionId`. */
+  /** Confirms an Import of `fronts` into `deckId`, which `undo` undoes as `deletionId`. */
   const undoneImport = (deckId: string, fronts: string[], deletionId = "undo") => {
     const imports = createImportRepository(opened.db, importsDirOf(tempDir), uploadsDirOf(tempDir));
     const text = JSON.stringify({
@@ -565,6 +564,21 @@ describe("an Import's Undo", () => {
       undo: () => imports.undo(USER, created.id, { now: NOW, deletionId }),
     };
   };
+
+  test("a Deck's Removal takes its Imports, and leaves a Card one added that moved elsewhere, from no Import", () => {
+    const spanish = makeDeck("Spanish");
+    const elsewhere = makeDeck("Elsewhere");
+    const { importId, cardIds } = undoneImport(spanish, ["a", "b"]);
+    const [moved, stayed] = cardIds;
+    if (moved === undefined || stayed === undefined) throw new Error("not imported");
+    cards.move(USER, [moved], elsewhere);
+
+    deletions.remove(USER, deleted(decks.softDelete(USER, spanish)));
+
+    expect(importRow(importId)).toBeUndefined();
+    expect(cardRow(stayed)).toBeUndefined();
+    expect(cardRow(moved)).toMatchObject({ deckId: elsewhere, importId: null, deletedAt: null });
+  });
 
   test("is one entry of kind Import, named by its file, with its Deck and every Card it took", () => {
     const spanish = makeDeck("Spanish");
