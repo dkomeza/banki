@@ -141,6 +141,7 @@ describe("migrations", () => {
       "0024_recommended_retention",
       "0025_deck_parameters",
       "0026_card_prompt",
+      "0027_user_scoped_references",
     ]);
     first.close();
 

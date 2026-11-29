@@ -1,16 +1,26 @@
 import { Database as SQLite } from "bun:sqlite";
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CARD_PROMPT_OPTIONS } from "@banki/shared";
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { z } from "zod";
 import { hasProgressResetSince } from "../repositories/progress-resets";
 import { lastReviewOf } from "../repositories/reviews";
+import { createUserRepository } from "../repositories/user";
 import { nextSeq } from "../repositories/write-order";
-import { type OpenedDatabase, type Queryable, openDatabase } from "./database";
+import { SEED_IDS, writeSeedData } from "../seed/seed-data";
+import { SEED_NOW } from "../seed/seed-ids";
+import { insertOtherUser } from "../testing/other-user";
+import {
+  type OpenedDatabase,
+  type Queryable,
+  importsDirOf,
+  openDatabase,
+  uploadsDirOf,
+} from "./database";
 import { applyMigrations, migrationsFolder } from "./migrate";
 import * as schema from "./schema";
 
@@ -69,6 +79,7 @@ const COMMITTED = [
   "0024_recommended_retention",
   "0025_deck_parameters",
   "0026_card_prompt",
+  "0027_user_scoped_references",
 ];
 
 /** The tables the committed migrations create. */
@@ -855,6 +866,210 @@ test("0026_card_prompt keeps every Deck, each with the default Card prompt optio
   );
   expect(row?.slice(0, 2)).toEqual(["d", "write"]);
   expect(JSON.parse(row?.[2] ?? "")).toEqual(DEFAULT_CARD_PROMPT_OPTIONS);
+});
+
+/**
+ * Leaves the copied journal holding only the migrations before `tag`, as the
+ * release before it left a database; answers how to put the full one back.
+ */
+const journalBefore = (tag: string) => {
+  const journalPath = join(folder, "meta", "_journal.json");
+  const full = readFileSync(journalPath, "utf8");
+  const journal = z
+    .looseObject({ entries: z.array(z.looseObject({ tag: z.string() })) })
+    .parse(JSON.parse(full));
+  writeFileSync(
+    journalPath,
+    JSON.stringify({ ...journal, entries: journal.entries.filter((entry) => entry.tag < tag) }),
+  );
+  return () => writeFileSync(journalPath, full);
+};
+
+/** Every row of every table migrations made, with its rowid, by table, in rowid order. */
+const everyRow = () =>
+  Object.fromEntries(
+    opened.db
+      .values<[string]>(
+        sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+      )
+      .map(([table]) => [
+        table,
+        opened.db.all(sql.raw(`SELECT rowid AS __rowid, * FROM "${table}" ORDER BY rowid`)),
+      ]),
+  );
+
+/** Every index there is, by name, as SQLite has it written. */
+const everyIndex = () =>
+  Object.fromEntries(
+    opened.db.values<[string, string | null]>(
+      sql`SELECT name, sql FROM sqlite_master WHERE type = 'index' ORDER BY name`,
+    ),
+  );
+
+/** How many rows `query` counts. */
+const countOf = (query: string) => opened.db.values<[number]>(sql.raw(query))[0]?.[0] ?? 0;
+
+/** What `run` fails with, the message of SQLite's error under Drizzle's, or undefined when it doesn't fail. */
+const failureOf = (run: () => unknown): string | undefined => {
+  try {
+    run();
+    return undefined;
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    return cause instanceof Error ? cause.message : String(error);
+  }
+};
+
+/**
+ * Inserts, for the User `userId`, a nested Folder, a Deck in it with a tagged
+ * Card, a Review, a confirmed Import with its Card and an unconfirmed one, a
+ * Plan and Tuning log rows, and a deleted Deck with a tagged Card.
+ */
+const insertEverything = (userId: string) => {
+  for (const statement of [
+    sql`INSERT INTO folder (id, user_id, name, name_key, created_at, updated_at) VALUES (${`${userId}-outer`}, ${userId}, 'Outer', 'outer', 0, 0)`,
+    sql`INSERT INTO folder (id, user_id, parent_id, name, name_key, created_at, updated_at) VALUES (${`${userId}-inner`}, ${userId}, ${`${userId}-outer`}, 'Inner', 'inner', 0, 0)`,
+    sql`INSERT INTO deck (id, user_id, folder_id, name, name_key, created_at, updated_at, macros) VALUES (${`${userId}-deck`}, ${userId}, ${`${userId}-inner`}, 'D', 'd', 0, 0, '[{"name":"R","definition":"\\mathbb{R}"}]')`,
+    sql`INSERT INTO deck (id, user_id, name, name_key, created_at, updated_at, deleted_at, deletion_id) VALUES (${`${userId}-gone`}, ${userId}, 'Gone', 'gone', 0, 0, 5, 'del')`,
+    sql`INSERT INTO import (id, user_id, deck_id, file_name, source, created_at, confirmed_at, report) VALUES (${`${userId}-import`}, ${userId}, ${`${userId}-deck`}, 'f.json', 'json', 0, 1, '{}')`,
+    sql`INSERT INTO import (id, user_id, deck_id, file_name, source, created_at, preview) VALUES (${`${userId}-unconfirmed`}, ${userId}, ${`${userId}-deck`}, 'pasted JSON', 'paste', 0, '{"cards":[]}')`,
+    sql`INSERT INTO card (id, user_id, deck_id, front, back, created_at, updated_at, state, stability, import_id) VALUES (${`${userId}-card`}, ${userId}, ${`${userId}-deck`}, 'f', 'b', 0, 0, 'review', 1.5, ${`${userId}-import`})`,
+    sql`INSERT INTO card (id, user_id, deck_id, front, back, created_at, updated_at, deleted_at, deletion_id) VALUES (${`${userId}-gone-card`}, ${userId}, ${`${userId}-gone`}, 'f', 'b', 0, 0, 5, 'del')`,
+    sql`INSERT INTO card_tag (card_id, user_id, name) VALUES (${`${userId}-card`}, ${userId}, 'verb')`,
+    sql`INSERT INTO card_tag (card_id, user_id, name) VALUES (${`${userId}-gone-card`}, ${userId}, 'noun')`,
+    sql`INSERT INTO review (id, user_id, card_id, deck_id, reviewed_at, rating, kind, duration_ms, card_before, seq) VALUES (${`${userId}-review`}, ${userId}, ${`${userId}-card`}, ${`${userId}-deck`}, 0, 'good', 'self-rated', 0, '{}', (SELECT coalesce(max(seq), 0) + 1 FROM review WHERE user_id = ${userId}))`,
+    sql`INSERT INTO plan (id, user_id, deck_id, deadline, daily_minutes, created_at, updated_at) VALUES (${`${userId}-plan`}, ${userId}, ${`${userId}-deck`}, '2026-12-12', 30, 0, 0)`,
+    sql`INSERT INTO parameter_tuning (id, user_id, ran_at, trigger, review_count, outcome, deck_id) VALUES (${`${userId}-tuning`}, ${userId}, 0, 'manual', 1, 'kept', ${`${userId}-deck`})`,
+    sql`INSERT INTO parameter_tuning (id, user_id, ran_at, trigger, review_count, outcome) VALUES (${`${userId}-overall`}, ${userId}, 0, 'manual', 1, 'kept')`,
+  ]) {
+    opened.db.run(statement);
+  }
+};
+
+/** Inserts the User `userId` and everything `insertEverything` does. */
+const insertUserWithEverything = (userId: string) => {
+  insertOtherUser(opened.db, userId);
+  insertEverything(userId);
+};
+
+describe("0027_user_scoped_references", () => {
+  test("keeps every row of every table, with its rowid, and every index, in a single-User database holding the Seed data", () => {
+    const restore = journalBefore("0027_user_scoped_references");
+    applyMigrations(opened.db, folder);
+    const userId = "seeded";
+    createUserRepository(opened.db).createWithPassword({
+      userId,
+      accountId: "account",
+      email: "u@x.y",
+      passwordHash: "h",
+    });
+    writeSeedData({
+      db: opened.db,
+      userId,
+      now: new Date(SEED_NOW),
+      uploadsDir: uploadsDirOf(join(tempDir, "data")),
+      importsDir: importsDirOf(join(tempDir, "data")),
+    });
+    // What the Seed lacks: a Plan, an unconfirmed Import, and a Card an Import added, moved to another Deck.
+    insertEverything(userId);
+    opened.db.run(
+      sql`UPDATE card SET deck_id = ${SEED_IDS.decks.calculus2} WHERE id = (SELECT id FROM card WHERE import_id IS NOT NULL AND deleted_at IS NULL ORDER BY id LIMIT 1)`,
+    );
+    const rows = everyRow();
+    const indexes = everyIndex();
+    // Every kind of row the rebuild could lose is there to lose.
+    for (const query of [
+      "SELECT count(*) FROM folder WHERE parent_id IS NOT NULL",
+      "SELECT count(*) FROM deck WHERE folder_id IS NOT NULL",
+      "SELECT count(*) FROM deck WHERE deleted_at IS NOT NULL",
+      "SELECT count(*) FROM card WHERE deleted_at IS NOT NULL",
+      "SELECT count(*) FROM card JOIN import ON import.id = card.import_id WHERE card.deck_id <> import.deck_id",
+      "SELECT count(*) FROM card_tag",
+      "SELECT count(*) FROM review",
+      "SELECT count(*) FROM progress_reset",
+      "SELECT count(*) FROM image",
+      "SELECT count(*) FROM import WHERE confirmed_at IS NULL",
+      "SELECT count(*) FROM import WHERE undone_at IS NOT NULL",
+      "SELECT count(*) FROM plan",
+      "SELECT count(*) FROM parameter_tuning WHERE deck_id IS NOT NULL",
+      "SELECT count(*) FROM parameter_tuning WHERE deck_id IS NULL",
+      "SELECT count(*) FROM user_settings",
+    ]) {
+      expect([query, countOf(query)]).not.toEqual([query, 0]);
+    }
+
+    restore();
+    expect(applyMigrations(opened.db, folder)).toEqual(["0027_user_scoped_references"]);
+
+    expect(everyRow()).toEqual({
+      ...rows,
+      __drizzle_migrations: expect.any(Array),
+    });
+    expect(everyIndex()).toEqual({
+      ...indexes,
+      deck_id_user_id: "CREATE UNIQUE INDEX `deck_id_user_id` ON `deck` (`id`,`user_id`)",
+      folder_id_user_id: "CREATE UNIQUE INDEX `folder_id_user_id` ON `folder` (`id`,`user_id`)",
+    });
+    expect(opened.db.values(sql`PRAGMA foreign_key_check`)).toEqual([]);
+    expect(opened.db.values(sql`PRAGMA integrity_check`)).toEqual([["ok"]]);
+    // Its temporary tables are gone with it.
+    expect(opened.db.values(sql`SELECT name FROM temp.sqlite_master`)).toEqual([]);
+    // The CHECKs hold as they did.
+    for (const bad of [
+      sql`UPDATE deck SET desired_retention = 98`,
+      sql`UPDATE deck SET answer_mode = 'grade'`,
+      sql`UPDATE import SET source = 'csv'`,
+      sql`UPDATE plan SET daily_minutes = 4`,
+      sql`UPDATE parameter_tuning SET trigger = 'cron'`,
+      sql`UPDATE parameter_tuning SET outcome = 'skipped'`,
+    ]) {
+      expect(failureOf(() => opened.db.run(bad))).toStartWith("CHECK constraint failed");
+    }
+  });
+
+  test("keeps every row with foreign_keys off too, each Tag once", () => {
+    const restore = journalBefore("0027_user_scoped_references");
+    applyMigrations(opened.db, folder);
+    insertUserWithEverything("mine");
+    const rows = everyRow();
+    opened.db.run(sql`PRAGMA foreign_keys = OFF`);
+
+    restore();
+    applyMigrations(opened.db, folder);
+
+    expect(everyRow()).toEqual({ ...rows, __drizzle_migrations: expect.any(Array) });
+  });
+
+  /** A row of one User's that points at the other's record, one for each of the six references. */
+  const CROSSING: Record<string, SQL> = {
+    "a Card in another User's Deck": sql`INSERT INTO card (id, user_id, deck_id, front, back, created_at, updated_at) VALUES ('x', 'mine', 'theirs-deck', 'f', 'b', 0, 0)`,
+    "a Deck in another User's Folder": sql`INSERT INTO deck (id, user_id, folder_id, name, name_key, created_at, updated_at) VALUES ('x', 'mine', 'theirs-inner', 'X', 'x', 0, 0)`,
+    "a Folder in another User's Folder": sql`INSERT INTO folder (id, user_id, parent_id, name, name_key, created_at, updated_at) VALUES ('x', 'mine', 'theirs-outer', 'X', 'x', 0, 0)`,
+    "an Import into another User's Deck": sql`INSERT INTO import (id, user_id, deck_id, file_name, source, created_at) VALUES ('x', 'mine', 'theirs-deck', 'f.json', 'json', 0)`,
+    "a Plan for another User's Deck": sql`INSERT INTO plan (id, user_id, deck_id, deadline, daily_minutes, created_at, updated_at) VALUES ('x', 'mine', 'theirs-gone', '2026-12-12', 30, 0, 0)`,
+    "a Tuning log row of another User's Deck": sql`INSERT INTO parameter_tuning (id, user_id, ran_at, trigger, review_count, outcome, deck_id) VALUES ('x', 'mine', 0, 'manual', 1, 'kept', 'theirs-deck')`,
+  };
+
+  test.each(Object.entries(CROSSING))(
+    "refuses a database holding %s, and applies nothing",
+    (_, crossing) => {
+      const restore = journalBefore("0027_user_scoped_references");
+      applyMigrations(opened.db, folder);
+      insertUserWithEverything("mine");
+      insertUserWithEverything("theirs");
+      opened.db.run(crossing);
+      const rows = everyRow();
+      const indexes = everyIndex();
+
+      restore();
+      expect(failureOf(() => applyMigrations(opened.db, folder))).toBe(
+        "CHECK constraint failed: a row refers to another User's record, so 0027_user_scoped_references was not applied",
+      );
+
+      expect(everyRow()).toEqual(rows);
+      expect(everyIndex()).toEqual(indexes);
+    },
+  );
 });
 
 test("a Card's newest Review, its Progress resets since and the next place in the Write order are found through an index, not the User's whole history", () => {

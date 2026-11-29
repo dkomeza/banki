@@ -122,6 +122,7 @@ describe("the server process", () => {
       "0024_recommended_retention",
       "0025_deck_parameters",
       "0026_card_prompt",
+      "0027_user_scoped_references",
     ];
     expect(records.map(({ level, message, properties }) => [level, message, properties])).toEqual([
       ["INFO", `API starting "${dataDir}"`, { dataDir }],

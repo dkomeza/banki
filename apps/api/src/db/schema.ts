@@ -36,6 +36,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
   check,
+  foreignKey,
   index,
   integer,
   primaryKey,
@@ -132,9 +133,7 @@ export const folder = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    parentId: text("parent_id").references((): AnySQLiteColumn => folder.id, {
-      onDelete: "cascade",
-    }),
+    parentId: text("parent_id"),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -144,6 +143,12 @@ export const folder = sqliteTable(
     deletionId: text("deletion_id"),
   },
   (table) => [
+    // Composite, so a Folder's parent is always one of its User's (ADR-0036).
+    foreignKey({
+      columns: [table.parentId, table.userId],
+      foreignColumns: [table.id, table.userId],
+    }).onDelete("cascade"),
+    uniqueIndex("folder_id_user_id").on(table.id, table.userId),
     uniqueIndex("folder_user_parent_name_key")
       .on(table.userId, sql`coalesce(${table.parentId}, '')`, table.nameKey)
       .where(sql`${table.deletedAt} IS NULL`),
@@ -169,7 +174,7 @@ export const deck = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    folderId: text("folder_id").references(() => folder.id, { onDelete: "cascade" }),
+    folderId: text("folder_id"),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
     /** Plain text with its line breaks; null for none. */
@@ -197,6 +202,12 @@ export const deck = sqliteTable(
       .default(DEFAULT_CARD_PROMPT_OPTIONS),
   },
   (table) => [
+    // Composite, so a Deck's Folder is always one of its User's (ADR-0036).
+    foreignKey({
+      columns: [table.folderId, table.userId],
+      foreignColumns: [folder.id, folder.userId],
+    }).onDelete("cascade"),
+    uniqueIndex("deck_id_user_id").on(table.id, table.userId),
     check(
       "deck_desired_retention",
       sql`${table.desiredRetention} BETWEEN ${sql.raw(String(DESIRED_RETENTION_MIN))} AND ${sql.raw(String(DESIRED_RETENTION_MAX))}`,
@@ -228,9 +239,7 @@ export const card = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    deckId: text("deck_id")
-      .notNull()
-      .references(() => deck.id, { onDelete: "cascade" }),
+    deckId: text("deck_id").notNull(),
     front: text("front").notNull(),
     back: text("back").notNull(),
     /** Its Grading notes, as typed; null for none. */
@@ -257,12 +266,21 @@ export const card = sqliteTable(
     /** Which learning step it is on, while in them. */
     learningStep: integer("learning_step").notNull().default(0),
     lastReviewAt: integer("last_review_at", { mode: "timestamp_ms" }),
-    /** The Import that added it; null for a Card made any other way, or whose Import is gone. */
+    /**
+     * The Import that added it; null for a Card made any other way, or whose Import is gone.
+     * Single-column, the one exception to ADR-0036: a composite key's SET NULL would null
+     * `user_id` too. Only an Import's confirm sets it, from the Import's own row.
+     */
     importId: text("import_id").references((): AnySQLiteColumn => card_import.id, {
       onDelete: "set null",
     }),
   },
   (table) => [
+    // Composite, so a Card's Deck is always one of its User's (ADR-0036).
+    foreignKey({
+      columns: [table.deckId, table.userId],
+      foreignColumns: [deck.id, deck.userId],
+    }).onDelete("cascade"),
     index("card_user_id").on(table.userId),
     index("card_deck_id").on(table.deckId),
     index("card_deletion_id").on(table.deletionId),
@@ -401,9 +419,7 @@ export const card_import = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    deckId: text("deck_id")
-      .notNull()
-      .references(() => deck.id, { onDelete: "cascade" }),
+    deckId: text("deck_id").notNull(),
     /** The file's name as uploaded, or "pasted JSON". */
     fileName: text("file_name").notNull(),
     source: text("source", { enum: IMPORT_SOURCES }).notNull(),
@@ -419,6 +435,11 @@ export const card_import = sqliteTable(
     undoDeletionId: text("undo_deletion_id"),
   },
   (table) => [
+    // Composite, so an Import's Deck is always one of its User's (ADR-0036).
+    foreignKey({
+      columns: [table.deckId, table.userId],
+      foreignColumns: [deck.id, deck.userId],
+    }).onDelete("cascade"),
     check("import_source", sql`${table.source} IN ('json', 'zip', 'paste')`),
     index("import_user_id").on(table.userId),
     index("import_deck_id").on(table.deckId),
@@ -465,9 +486,14 @@ export const parameter_tuning = sqliteTable(
      * rows from before it existed. The newest row's is the current one.
      */
     recommendedRetention: integer("recommended_retention"),
-    deckId: text("deck_id").references(() => deck.id, { onDelete: "cascade" }),
+    deckId: text("deck_id"),
   },
   (table) => [
+    // Composite, so a Tuning log row's Deck is always one of its User's (ADR-0036).
+    foreignKey({
+      columns: [table.deckId, table.userId],
+      foreignColumns: [deck.id, deck.userId],
+    }).onDelete("cascade"),
     check("parameter_tuning_trigger", sql`${table.trigger} IN (${sqlList(TUNING_TRIGGERS)})`),
     check("parameter_tuning_outcome", sql`${table.outcome} IN (${sqlList(TUNING_OUTCOMES)})`),
     index("parameter_tuning_user_id").on(table.userId),
@@ -488,15 +514,18 @@ export const plan = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    deckId: text("deck_id")
-      .notNull()
-      .references(() => deck.id, { onDelete: "cascade" }),
+    deckId: text("deck_id").notNull(),
     deadline: text("deadline").notNull(),
     dailyMinutes: integer("daily_minutes").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
+    // Composite, so a Plan's Deck is always one of its User's (ADR-0036).
+    foreignKey({
+      columns: [table.deckId, table.userId],
+      foreignColumns: [deck.id, deck.userId],
+    }).onDelete("cascade"),
     check(
       "plan_daily_minutes",
       sql`${table.dailyMinutes} BETWEEN ${sql.raw(String(DAILY_MINUTES_MIN))} AND ${sql.raw(String(DAILY_MINUTES_MAX))}`,
