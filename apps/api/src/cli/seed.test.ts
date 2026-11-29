@@ -1,5 +1,5 @@
 import { Database as SQLite } from "bun:sqlite";
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -28,7 +28,7 @@ import {
   studyDaysBetween,
 } from "@banki/shared";
 import { HISTORY_MODELS } from "../seed/history";
-import { CAPITAL_CARDS, SEED_IDS, capitalCardId, fullDeckCardId } from "../seed/seed-ids";
+import { CAPITAL_CARDS, SEED_IDS, SEED_NOW, capitalCardId, fullDeckCardId } from "../seed/seed-ids";
 import { EMAIL, ORIGIN, PASSWORD, bootApps, cookiesFrom, get, signIn } from "../testing/app";
 import { runCli } from "../testing/cli";
 
@@ -702,9 +702,15 @@ describe("banki seed's Reviews", () => {
 });
 
 describe("banki seed's World capitals", () => {
+  afterEach(() => setSystemTime());
+
   test("holds about 120 days of Reviews up to the seed time, graded by two Models, of a deleted and a Removed Card too", async () => {
+    // The history is timed from the seed time, so its Ratings fall on other
+    // Study days, and other Cards come due, when the seed time moves: seeded
+    // and read at one fixed time, it is the same history on every run.
     await setup();
-    await seed();
+    await seed({ BANKI_SEED_NOW: SEED_NOW });
+    setSystemTime(new Date(SEED_NOW));
 
     const { app } = boot();
     const cookie = cookiesFrom(await signIn(app));

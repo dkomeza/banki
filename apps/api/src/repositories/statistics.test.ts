@@ -12,6 +12,7 @@ import { removeDeletion } from "./deletions";
 import { type ReviewRepository, createReviewRepository } from "./reviews";
 import { type StatisticsRepository, createStatisticsRepository } from "./statistics";
 import { createUserRepository } from "./user";
+import { insertOtherUser } from "../testing/other-user";
 
 let tempDir: string;
 let opened: OpenedDatabase;
@@ -39,9 +40,7 @@ beforeEach(() => {
     email: "u@x.y",
     passwordHash: "h",
   });
-  opened.db.run(
-    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (${OTHER}, 'n', 'o@x.y', 1, 0, 0)`,
-  );
+  insertOtherUser(opened.db, OTHER);
   settings({ timezone: "Europe/Warsaw", dayStartHour: 4, desiredRetention: 90 });
   cards = createCardRepository(opened.db);
   decks = createDeckRepository(opened.db);

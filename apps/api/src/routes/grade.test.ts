@@ -8,7 +8,6 @@ import {
   GradeResponse,
   ImageUploadResponse,
 } from "@banki/shared";
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { openDatabase } from "../db/database";
 import type { OpenRouterFetch } from "../openrouter/check-api-key";
@@ -16,6 +15,7 @@ import { createCardRepository } from "../repositories/cards";
 import { createDeckRepository } from "../repositories/decks";
 import { captureLogs } from "../testing/logs";
 import { type App, ORIGIN, bootApps, codeOf, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 const logs = captureLogs();
@@ -151,9 +151,7 @@ function inDatabase<T>(read: (db: ReturnType<typeof openDatabase>["db"]) => T): 
 /** Another User's Card, made straight in the database; answers its ID. */
 function othersCard() {
   return inDatabase((db) => {
-    db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(db);
     const deck = createDeckRepository(db).create("other", {
       name: "Theirs",
       description: null,

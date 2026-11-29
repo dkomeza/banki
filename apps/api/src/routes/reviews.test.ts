@@ -12,6 +12,7 @@ import { createCardRepository } from "../repositories/cards";
 import { createDeckRepository } from "../repositories/decks";
 import { createReviewRepository } from "../repositories/reviews";
 import { type App, bootApps, codeOf, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 
@@ -264,9 +265,7 @@ describe("Desired retention", () => {
 function othersReview() {
   const opened = openDatabase(dataDir());
   try {
-    opened.db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(opened.db);
     const deck = createDeckRepository(opened.db).create("other", {
       name: "Theirs",
       description: null,

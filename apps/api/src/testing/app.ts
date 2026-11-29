@@ -1,5 +1,5 @@
 import { ApiError } from "@banki/shared";
-import { afterEach, beforeEach } from "bun:test";
+import { afterEach, beforeEach, setSystemTime } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +14,46 @@ import type { Optimizer } from "../scheduling/tuning";
 export const ORIGIN = "http://localhost:5173";
 export const EMAIL = "user@example.com";
 export const PASSWORD = "correct horse battery staple";
+
+/** What a test may stub when it boots an app. */
+export type TestDeps = {
+  openRouterFetch?: OpenRouterFetch;
+  graderWait?: Wait;
+  tuningOptimizer?: Optimizer;
+};
+
+/**
+ * Boots an app on the data directory `dataDir`, which the caller removes.
+ * OpenRouter is stubbed: unless `openRouterFetch` says otherwise, it can't be
+ * reached, so no test calls the real service. The Grader's retries wait
+ * `graderWait`, by default not at all. Tuning fits with `tuningOptimizer`, by
+ * default FSRS's own.
+ */
+export function createTestApp(
+  dataDir: string,
+  overrides: Partial<Config> = {},
+  {
+    openRouterFetch = unreachableOpenRouter,
+    graderWait = async () => {},
+    tuningOptimizer,
+  }: TestDeps = {},
+) {
+  return createApp(
+    {
+      dataDir,
+      port: 3000,
+      logFormat: "json",
+      logLevel: "info",
+      origin: ORIGIN,
+      authSecret: undefined,
+      encryptionKey: undefined,
+      commit: "dev",
+      release: false,
+      ...overrides,
+    },
+    { openRouterFetch, graderWait, tuningOptimizer },
+  );
+}
 
 /**
  * Boots apps against data directories inside a per-test temp dir, closing
@@ -34,40 +74,23 @@ export function bootApps() {
 
   return {
     dataDir: () => join(tempDir, "data"),
-    /**
-     * Boots an app. OpenRouter is stubbed: unless `openRouterFetch` says
-     * otherwise, it can't be reached, so no test calls the real service. The
-     * Grader's retries wait `graderWait`, by default not at all. Tuning fits
-     * with `tuningOptimizer`, by default FSRS's own.
-     */
-    boot: (
-      overrides: Partial<Config> = {},
-      {
-        openRouterFetch = unreachableOpenRouter,
-        graderWait = async () => {},
-        tuningOptimizer,
-      }: { openRouterFetch?: OpenRouterFetch; graderWait?: Wait; tuningOptimizer?: Optimizer } = {},
-    ) => {
-      const booted = createApp(
-        {
-          dataDir: join(tempDir, "data"),
-          port: 3000,
-          logFormat: "json",
-          logLevel: "info",
-          origin: ORIGIN,
-          authSecret: undefined,
-          encryptionKey: undefined,
-          commit: "dev",
-          release: false,
-          ...overrides,
-        },
-        { openRouterFetch, graderWait, tuningOptimizer },
-      );
+    /** Boots an app on this test's data directory, as `createTestApp` does. */
+    boot: (overrides: Partial<Config> = {}, deps: TestDeps = {}) => {
+      const booted = createTestApp(join(tempDir, "data"), overrides, deps);
       opened.push(booted);
       return booted;
     },
   };
 }
+
+/**
+ * Freezes the clock a millisecond past what it reads, so what is written next
+ * is strictly later than what came before. Cards written in one millisecond
+ * tie on when they were written, and a tie goes by their random IDs, so a test
+ * that writes several through the API in a row, and counts on their order,
+ * steps the clock before each. The test resets it with `setSystemTime()`.
+ */
+export const nextMillisecond = () => setSystemTime(new Date(Date.now() + 1));
 
 /** OpenRouter as a test sees it by default: never reachable. */
 export const unreachableOpenRouter: OpenRouterFetch = async () => {

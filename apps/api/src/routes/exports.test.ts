@@ -1,5 +1,4 @@
-import { describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import {
   CARD_FILE_SCHEMA_PATH,
   CardFile,
@@ -15,7 +14,17 @@ import {
 import { openDatabase } from "../db/database";
 import { zipEntries, zipEntryBytes } from "../imports/zip";
 import { createDeckRepository } from "../repositories/decks";
-import { type App, ORIGIN, bootApps, codeOf, get, send, setUp } from "../testing/app";
+import {
+  type App,
+  ORIGIN,
+  bootApps,
+  codeOf,
+  get,
+  nextMillisecond,
+  send,
+  setUp,
+} from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 
@@ -83,13 +92,20 @@ async function filledDeck(app: App, cookie: string, deckMacros = [N_DECK, NORM])
     { front: "Second", back: "$\\norm{x}$", tags: [], gradingNotes: "Must mention *both* sides" },
     { front: `Third ![](${png})`, back: `![](${gif}) and ![](images/nope.png)`, tags: ["calc"] },
   ];
-  for (const card of cards) await createCard(app, cookie, deckId, card);
+  // A millisecond apart, so the Card file's order is the order they were written.
+  for (const card of cards) {
+    nextMillisecond();
+    await createCard(app, cookie, deckId, card);
+  }
+  nextMillisecond();
   const gone = await createCard(app, cookie, deckId, { front: "Deleted", back: "b" });
   await send(app, "DELETE", `/api/cards/${gone}`, undefined, cookie);
   return { deckId, png, gif, cards };
 }
 
 describe("GET /api/decks/:deckId/export", () => {
+  afterEach(() => setSystemTime());
+
   test("answers the Deck as a zip to save, named after it", async () => {
     const { app, cookie } = await signedIn();
     const deckId = await createDeck(app, cookie, "Słówka: a/b?");
@@ -154,9 +170,7 @@ describe("GET /api/decks/:deckId/export", () => {
     const opened = openDatabase(dataDir());
     let theirs: string;
     try {
-      opened.db.run(
-        sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-      );
+      insertOtherUser(opened.db);
       const deck = createDeckRepository(opened.db).create("other", {
         name: "Theirs",
         description: null,

@@ -54,7 +54,7 @@ import { readVersion } from "./version";
  * The `/api` requests anyone may make without being signed in. HEAD isn't
  * among them: nothing needs it, so it is denied like any other method.
  */
-const PUBLIC_ROUTES: PublicRoutes = new Set([
+export const PUBLIC_ROUTES: PublicRoutes = new Set([
   "GET /api/health",
   "GET /api/setup",
   "POST /api/setup",

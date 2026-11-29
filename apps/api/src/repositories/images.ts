@@ -144,9 +144,20 @@ export function createImageRepository(db: Queryable, uploadsDir: string) {
             }
           }
           const unreferred = old.filter((row) => !referred.has(`${row.userId}/${row.id}`));
-          for (let at = 0; at < unreferred.length; at += 500) {
-            const ids = unreferred.slice(at, at + 500).map((row) => row.id);
-            tx.delete(image).where(inArray(image.id, ids)).run();
+          // Each User's own, as every write names its User (ADR-0036).
+          const byUser = new Map<string, string[]>();
+          for (const row of unreferred) {
+            const theirs = byUser.get(row.userId) ?? [];
+            theirs.push(row.id);
+            byUser.set(row.userId, theirs);
+          }
+          for (const [userId, imageIds] of byUser) {
+            for (let at = 0; at < imageIds.length; at += 500) {
+              const ids = imageIds.slice(at, at + 500);
+              tx.delete(image)
+                .where(and(eq(image.userId, userId), inArray(image.id, ids)))
+                .run();
+            }
           }
           return unreferred;
         },

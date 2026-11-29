@@ -13,6 +13,7 @@ import { createDeckRepository } from "../repositories/decks";
 import { resetProgress } from "../repositories/progress-resets";
 import { createReviewRepository } from "../repositories/reviews";
 import { type App, bootApps, codeOf, get, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 // A Card's history (CONTEXT.md: Review): `GET /api/cards/:id/history`, its
 // Reviews and Progress resets newest first in the Write order (ADR-0026).
@@ -92,9 +93,7 @@ const resetsOf = (cardId: string) =>
 /** Another User's Card, made straight in the database with a Review and a Progress reset; answers its ID. */
 function othersCard() {
   return inDatabase((db) => {
-    db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(db);
     const deck = createDeckRepository(db).create("other", {
       name: "Theirs",
       description: null,

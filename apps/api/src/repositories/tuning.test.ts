@@ -41,6 +41,7 @@ import {
 } from "./tuning";
 import { createUserRepository } from "./user";
 import { nextSeq } from "./write-order";
+import { insertOtherUser } from "../testing/other-user";
 
 let tempDir: string;
 let opened: OpenedDatabase;
@@ -149,9 +150,7 @@ beforeEach(() => {
     email: "u@x.y",
     passwordHash: "h",
   });
-  opened.db.run(
-    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (${OTHER}, 'n', 'o@x.y', 1, 0, 0)`,
-  );
+  insertOtherUser(opened.db, OTHER);
   optimizer = stubOptimizer();
   recommender = stubRecommender();
   tuning = createTuningRepository(opened.db, { optimizer, recommend: recommender.recommend });

@@ -17,6 +17,7 @@ import { createReviewRepository, toStored } from "../repositories/reviews";
 import { DEFAULT_PARAMETERS, NEW_MEMORY_STATE } from "../scheduling/fsrs";
 import type { Optimizer } from "../scheduling/tuning";
 import { bootApps, codeOf, get, send, setUp } from "../testing/app";
+import { insertOtherUser } from "../testing/other-user";
 
 const { boot, dataDir } = bootApps();
 
@@ -133,9 +134,7 @@ describe("POST /api/tuning", () => {
     const booted = boot({}, { tuningOptimizer: improving });
     const cookie = await setUp(booted);
     const opened = openDatabase(dataDir());
-    opened.db.run(
-      sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('other', 'n', 'o@x.y', 1, 0, 0)`,
-    );
+    insertOtherUser(opened.db);
     opened.close();
     rateOverDays("other");
 
