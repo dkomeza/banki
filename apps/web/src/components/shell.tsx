@@ -118,8 +118,14 @@ function TabBar() {
   );
 }
 
-/** A deck, folder or card page belongs to Home, so Home stays current on it. */
+/**
+ * A deck, folder or card page belongs to Home, so Home stays current on it;
+ * the Admin screen, reached from Settings, belongs to Settings.
+ */
 function activeProps(to: NavItem["to"], pathname: string) {
   const inHome = ["/decks/", "/folders/", "/cards/"].some((prefix) => pathname.startsWith(prefix));
-  return to === "/" && inHome ? { "aria-current": "page" as const } : {};
+  const inSettings = pathname === "/admin";
+  return (to === "/" && inHome) || (to === "/settings" && inSettings)
+    ? { "aria-current": "page" as const }
+    : {};
 }

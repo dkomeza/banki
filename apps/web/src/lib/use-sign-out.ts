@@ -15,9 +15,11 @@ import { signedInQueryOptions } from "./signed-in";
 /**
  * Signs this browser out and goes to `/login`, or says it couldn't. Whoever
  * calls `signOut` shows that it is under way (the Account card's operation
- * lock, which also keeps it from overlapping a change).
+ * lock, which also keeps it from overlapping a change). With `stay`, it stays
+ * on the page instead: an Invite's or a Reset link's page, which shows its
+ * form once signed out.
  */
-export function useSignOut() {
+export function useSignOut({ stay = false }: { stay?: boolean } = {}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
@@ -36,7 +38,7 @@ export function useSignOut() {
         dropDeckAnswerModeSavers(queryClient);
         dropDeckCardPromptSavers(queryClient);
         queryClient.removeQueries({ queryKey: settingsQueryOptions().queryKey });
-        await navigate({ to: "/login" });
+        if (!stay) await navigate({ to: "/login" });
       },
     );
     setFailed(!ok);
