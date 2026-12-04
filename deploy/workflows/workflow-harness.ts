@@ -2,7 +2,6 @@ import { afterAll } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isRecord } from "./agent/parse";
 
 // Reads a workflow from .github/workflows the way GitHub reads it, and runs
 // its steps' scripts under bash, as Actions runs them, against a fake `gh` and
@@ -20,6 +19,9 @@ export type Step = {
 };
 export type Job = {
   name?: string;
+  /** A job that calls a reusable workflow, which has no steps of its own. */
+  uses?: string;
+  with?: Record<string, unknown>;
   if?: string;
   needs?: string | string[];
   "runs-on"?: string;
@@ -28,14 +30,19 @@ export type Job = {
   env?: Record<string, string>;
   outputs?: Record<string, string>;
   strategy?: { matrix?: Record<string, unknown> };
-  steps: Step[];
+  steps?: Step[];
 };
 export type Workflow = {
   on: Record<string, unknown>;
-  concurrency: { group: string; "cancel-in-progress": boolean };
+  /** `cancel-in-progress` is a boolean, or an expression that gives one. */
+  concurrency: { group: string; "cancel-in-progress": boolean | string };
   permissions: Record<string, string>;
   jobs: Record<string, Job>;
 };
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function isWorkflow(value: unknown): value is Workflow {
   return isRecord(value) && isRecord(value.jobs) && isRecord(value.on);
@@ -150,8 +157,13 @@ export function workflowHarness(fileName: string) {
     return found;
   }
 
+  /** A job's steps: none for a job that calls a reusable workflow. */
+  function stepsOf(jobName: string): Step[] {
+    return job(jobName).steps ?? [];
+  }
+
   function step(jobName: string, stepId: string): Step {
-    const found = job(jobName).steps.find((candidate) => candidate.id === stepId);
+    const found = stepsOf(jobName).find((candidate) => candidate.id === stepId);
     if (found === undefined) throw new Error(`no step ${jobName}.${stepId}`);
     return found;
   }
@@ -265,5 +277,5 @@ export function workflowHarness(fileName: string) {
     return { exitCode, out: stdout + stderr, calls, docker, output: readFileSync(output, "utf8") };
   }
 
-  return { workflow, job, step, script, runStep };
+  return { workflow, job, stepsOf, step, script, runStep };
 }

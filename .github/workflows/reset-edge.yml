@@ -48,7 +48,7 @@ jobs:
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             fail "dispatch it from main, not $GITHUB_REF: gh workflow run reset-edge.yml"
           fi
-          # The newest by created_at and then ID, as main-images reads it.
+          # The newest by created_at and then ID, as images.yml's edge job reads it.
           newest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=edge&per_page=100" \
             | jq -c 'max_by([.created_at, .id]) // empty')"
           if [ -z "$newest" ]; then

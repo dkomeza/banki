@@ -174,7 +174,7 @@ describe("the workflow", () => {
 
   test("never puts an expression into a script", () => {
     for (const candidate of Object.values(workflow.jobs)) {
-      for (const each of candidate.steps) expect(each.run ?? "").not.toContain("${{");
+      for (const each of candidate.steps ?? []) expect(each.run ?? "").not.toContain("${{");
     }
   });
 });

@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isRecord } from "./agent/parse";
-import { type Answer, REPO, workflowHarness, writes } from "./workflow-harness";
+import { type Answer, isRecord, REPO, workflowHarness, writes } from "./workflow-harness";
 
 // The release workflow (ADR-0017), read from .github/workflows the way GitHub
 // reads it. Each step's script runs here under bash against a fake `gh` and a
 // fake `docker` that answer from fixtures and record every call. The rest is
 // checked on the parsed workflow and release-please's config.
 
-const { workflow, job, step, runStep } = workflowHarness("release.yml");
+const { workflow, job, stepsOf, step, runStep } = workflowHarness("release.yml");
 
 const SHA = "a".repeat(40);
 const NEWER_SHA = "b".repeat(40);
@@ -771,7 +770,7 @@ describe("the workflow", () => {
   });
 
   test("updates bun.lock only when release-please opened or updated the Release PR", () => {
-    const steps = job("release-please").steps;
+    const steps = stepsOf("release-please");
     expect(steps.map((each) => each.id ?? each.uses?.split("@")[0])).toEqual([
       "release",
       "branch",
@@ -792,7 +791,7 @@ describe("the workflow", () => {
   });
 
   test("waits, tags, deploys, waits and moves latest, in that order", () => {
-    const ids = job("promote").steps.flatMap((each) => (each.id === undefined ? [] : [each.id]));
+    const ids = stepsOf("promote").flatMap((each) => (each.id === undefined ? [] : [each.id]));
     expect(ids).toEqual([
       "edge",
       "tag",
@@ -823,7 +822,7 @@ describe("the workflow", () => {
 
   test("never puts an expression into a script", () => {
     for (const candidate of Object.values(workflow.jobs)) {
-      for (const each of candidate.steps) expect(each.run ?? "").not.toContain("${{");
+      for (const each of candidate.steps ?? []) expect(each.run ?? "").not.toContain("${{");
     }
   });
 });

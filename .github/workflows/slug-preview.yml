@@ -69,7 +69,8 @@ jobs:
       TTL_HOURS: ${{ inputs.ttl_hours }}
       DOWN: ${{ inputs.down }}
     steps:
-      # The same rule as the pull agent's isSlug (deploy/preview/agent/naming.ts).
+      # The same rule as the pull agent's isSlug (dkomeza/dockolin agent/naming.ts),
+      # with the names banki reserves in .dockolin/deploy.yaml.
       - name: Check the inputs
         id: inputs
         run: |

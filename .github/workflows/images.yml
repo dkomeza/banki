@@ -1,0 +1,129 @@
+name: Images
+
+# banki's images, built by dkomeza/dockolin's shared workflow
+# (https://github.com/dkomeza/dockolin/blob/main/docs/images-workflow.md):
+# a same-repo pull request's for its Preview, every push to main's as one
+# linux/amd64 and linux/arm64 manifest tagged sha-<sha>, cleanup when a pull
+# request closes, and a daily sweep of all but the ten newest main builds.
+#
+# After a main build, the edge job creates an `edge` Deployment of the commit
+# for the pull agent, which deploys Edge from the images' digests (ADR-0017).
+# A Release later promotes those very digests. Re-running a push's run is how
+# Edge is redeployed: the shared workflow finds the images pushed, skips the
+# builds, and the edge job creates a fresh Deployment.
+#
+#   gh workflow run images.yml   # sweeps now
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
+  schedule:
+    # The daily sweep.
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+# A pull request's new push supersedes its build in progress, and closing it
+# cancels the build, since cleanup runs after it anyway. A main build is never
+# cancelled, a Release's included, and only a re-run of the same commit waits
+# for another.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('images-pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('images-main-{0}', github.sha) || 'images-sweep' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  images:
+    # Pin the full SHA that a dockolin Release's tag points to, with the tag
+    # in a comment, never a branch:
+    # https://github.com/dkomeza/dockolin/blob/main/docs/images-workflow.md#pinning-a-release
+    uses: dkomeza/dockolin/.github/workflows/images.yml@27dab305a3ebb97a2c40230b816d8d29ff10879b # v1.0.0
+    # The most the shared workflow's jobs ask for.
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    with:
+      # The services and images of .dockolin/deploy.yaml. The api reports
+      # its commit at /api/health, which the agent's health check reads.
+      services: |
+        {
+          "api": { "image": "ghcr.io/dkomeza/banki-api", "dockerfile": "apps/api/Dockerfile", "commit-arg": "COMMIT" },
+          "web": { "image": "ghcr.io/dkomeza/banki-web", "dockerfile": "apps/web/Dockerfile" }
+        }
+      # One manifest of both, which a Release promotes. Pull requests' builds
+      # stay linux/amd64.
+      platforms: linux/amd64,linux/arm64
+
+  edge:
+    name: edge deployment
+    needs: images
+    # Only a push to main builds the images an `edge` Deployment names.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SHA: ${{ github.sha }}
+      DIGESTS: ${{ needs.images.outputs.digests }}
+    steps:
+      # Edge never goes backwards: when the newest `edge` Deployment's commit
+      # is a descendant of this one, this build finished out of order and
+      # creates nothing. The same commit, a re-run, gets a fresh Deployment,
+      # which redeploys Edge. The agent deploys it and reports back on it;
+      # this workflow never waits for it.
+      - name: Create the Deployment, queued
+        id: create
+        run: |
+          set -euo pipefail
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+          # The shared workflow's digests output: each service's sha-<sha>
+          # index digest, by service name.
+          api="$(jq -r '.api // empty' <<<"$DIGESTS" 2>/dev/null || true)"
+          web="$(jq -r '.web // empty' <<<"$DIGESTS" 2>/dev/null || true)"
+          for digest in "$api" "$web"; do
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              fail "the images workflow gave no index digest of api and web"
+            fi
+          done
+          # The newest by created_at and then ID; GitHub lists the newest first.
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=edge&per_page=100" \
+            | jq -r 'max_by([.created_at, .id]) // empty | .sha')"
+          if [ -n "$newest" ] && [ "$newest" != "$SHA" ]; then
+            # ahead: the newest is a descendant of this commit.
+            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...$newest" | jq -r '.status // empty')"
+            case "$status" in
+              ahead)
+                echo "Edge's newest Deployment is of $newest, a descendant of $SHA: this build finished out of order, so it creates no Deployment"
+                exit 0
+                ;;
+              behind | diverged) ;;
+              *) fail "couldn't compare $SHA with $newest" ;;
+            esac
+          fi
+          body="$(jq -n --arg sha "$SHA" --arg api "$api" --arg web "$web" '{
+            ref: $sha,
+            environment: "edge",
+            payload: { sha: $sha, api: $api, web: $web },
+            description: "Edge \($sha[0:7])",
+            required_contexts: [],
+            auto_merge: false,
+            transient_environment: false,
+            production_environment: false
+          }')"
+          id="$(gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" --input - <<<"$body" | jq -r '.id // empty')"
+          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+            fail "GitHub didn't create the Deployment"
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --input - --silent \
+            <<<'{"state":"queued","description":"waiting for the agent","auto_inactive":false}'
+          echo "Deployment $id deploys $SHA to Edge"
+          echo "deployment=$id" >>"$GITHUB_OUTPUT"

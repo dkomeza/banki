@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { isSlug } from "./agent/naming";
 import { type Answer, REPO, workflowHarness, writes } from "./workflow-harness";
 
 // The slug-preview workflow (ADR-0011), read from .github/workflows the way
@@ -8,7 +7,7 @@ import { type Answer, REPO, workflowHarness, writes } from "./workflow-harness";
 // so a test reads exactly what the workflow asked GitHub to do. The rest is
 // checked on the parsed workflow: triggers, permissions, the jobs' order.
 
-const { workflow, job, runStep } = workflowHarness("slug-preview.yml");
+const { workflow, job, stepsOf, runStep } = workflowHarness("slug-preview.yml");
 
 const SHA = "a".repeat(40);
 const OTHER_SHA = "b".repeat(40);
@@ -43,6 +42,20 @@ const deployment = (
   };
 };
 const status = (state: string) => [{ state }];
+
+// The Slugs the pull agent takes for banki: dockolin's isSlug (agent/naming.ts)
+// with its own reserved names, banki's name, the `reserved` of banki's
+// .dockolin/deploy.yaml and its long-lived installations' hosts.
+const RESERVED = new Set(
+  "www api app admin auth mail status preview previews edge prod production staging banki runner".split(
+    " ",
+  ),
+);
+const isSlug = (slug: string) =>
+  /^[a-z][a-z0-9-]{0,38}[a-z0-9]$/.test(slug) &&
+  !slug.includes("--") &&
+  !slug.startsWith("pr-") &&
+  !RESERVED.has(slug);
 
 describe("the inputs", () => {
   const slugs = [
@@ -541,18 +554,18 @@ describe("the workflow", () => {
 
   test("checks the branch out only to build it, with a token that can't touch Deployments", () => {
     const checkouts = Object.entries(workflow.jobs).filter(([, candidate]) =>
-      candidate.steps.some((step) => step.uses?.startsWith("actions/checkout@") === true),
+      (candidate.steps ?? []).some((step) => step.uses?.startsWith("actions/checkout@") === true),
     );
 
     expect(checkouts.map(([name]) => name)).toEqual(["build"]);
     const build = job("build");
     expect(build.permissions).toEqual({ contents: "read", packages: "write" });
-    expect(build.steps[0]?.with).toEqual({
+    expect(stepsOf("build")[0]?.with).toEqual({
       ref: "${{ needs.check.outputs.sha }}",
       "persist-credentials": false,
     });
     // No step runs anything from the checkout: Docker builds it, in BuildKit.
-    for (const step of build.steps) {
+    for (const step of stepsOf("build")) {
       expect(step.run ?? "").not.toMatch(/\.\/|bun |npm |node |make |bash |sh /);
     }
     expect(workflow.permissions).toEqual({});
@@ -560,7 +573,9 @@ describe("the workflow", () => {
 
   test("pushes both images tagged only slug-<slug>-<sha>", () => {
     const build = job("build");
-    const push = build.steps.find((step) => step.uses?.startsWith("docker/build-push-action@"));
+    const push = stepsOf("build").find((step) =>
+      step.uses?.startsWith("docker/build-push-action@"),
+    );
 
     expect(build.env?.TAG).toBe("slug-${{ inputs.slug }}-${{ needs.check.outputs.sha }}");
     expect(push?.with?.tags).toBe("${{ steps.image.outputs.name }}:${{ env.TAG }}");
@@ -569,7 +584,7 @@ describe("the workflow", () => {
 
   test("never puts an expression into a script, where an input could become code", () => {
     for (const candidate of Object.values(workflow.jobs)) {
-      for (const step of candidate.steps) expect(step.run ?? "").not.toContain("${{");
+      for (const step of candidate.steps ?? []) expect(step.run ?? "").not.toContain("${{");
     }
   });
 });

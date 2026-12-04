@@ -65,7 +65,7 @@ describe("an image input", () => {
       "deploy/runner/broker/jwt.test.ts",
       "deploy/runner/bin/bin.test.ts",
       "deploy/runner/tsconfig.json",
-      "deploy/preview/agent/Dockerfile",
+      "apps/api/Dockerfile",
       "package.json",
       "deploy/runner-notes/Dockerfile",
     ]) {
