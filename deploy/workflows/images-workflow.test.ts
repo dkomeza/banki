@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Answer, REPO, workflowHarness, writes } from "./workflow-harness";
+import { type Answer, isRecord, REPO, workflowHarness, writes } from "./workflow-harness";
 
 // The images workflow, read from .github/workflows the way GitHub reads it.
 // dkomeza/dockolin's shared workflow builds the images and has its own tests;
@@ -9,7 +9,7 @@ import { type Answer, REPO, workflowHarness, writes } from "./workflow-harness";
 // under bash against a fake `gh` that answers from fixtures and records every
 // call (ADR-0017, ADR-0038).
 
-const { workflow, job, stepsOf, step, runStep } = workflowHarness("images.yml");
+const { workflow, job, stepsOf, step, script, runStep } = workflowHarness("images.yml");
 
 const DOCKOLIN_V1_0_0 = "27dab305a3ebb97a2c40230b816d8d29ff10879b";
 const SHA = "a".repeat(40);
@@ -18,6 +18,7 @@ const digest = (char: string) => `sha256:${char.repeat(64)}`;
 const API_INDEX = digest("5");
 const WEB_INDEX = digest("6");
 const DIGESTS = JSON.stringify({ api: API_INDEX, web: WEB_INDEX });
+const byName = (a: string, b: string) => a.localeCompare(b);
 
 const EDGE = `GET repos/${REPO}/deployments?environment=edge&per_page=100`;
 const compare = (base: string, head: string) => `GET repos/${REPO}/compare/${base}...${head}`;
@@ -178,7 +179,7 @@ describe("the workflow", () => {
     );
   });
 
-  test("builds the api and web images of .dockolin/deploy.yaml, the api with its commit, main's for both platforms", () => {
+  test("builds the api with its commit and the web, main's for both platforms", () => {
     const services: unknown = JSON.parse(String(job("images").with?.services));
     expect(services).toEqual({
       api: {
@@ -189,13 +190,32 @@ describe("the workflow", () => {
       web: { image: "ghcr.io/dkomeza/banki-web", dockerfile: "apps/web/Dockerfile" },
     });
     expect(job("images").with?.platforms).toBe("linux/amd64,linux/arm64");
+  });
 
-    const deployConfig = readFileSync(
-      join(import.meta.dir, "..", "..", ".dockolin", "deploy.yaml"),
-      "utf8",
+  test("builds exactly the services and images of .dockolin/deploy.yaml, which the edge job deploys", () => {
+    const built: unknown = JSON.parse(String(job("images").with?.services));
+    const deployConfig: unknown = Bun.YAML.parse(
+      readFileSync(join(import.meta.dir, "..", "..", ".dockolin", "deploy.yaml"), "utf8"),
     );
-    expect(deployConfig).toContain("image: ghcr.io/dkomeza/banki-api\n");
-    expect(deployConfig).toContain("image: ghcr.io/dkomeza/banki-web\n");
+    /** Each service as `<name> <image>`, sorted. */
+    const imagesOf = (services: unknown): string[] =>
+      isRecord(services)
+        ? Object.entries(services)
+            .map(([name, service]) => `${name} ${isRecord(service) ? String(service.image) : ""}`)
+            .toSorted(byName)
+        : [];
+    const deployed = imagesOf(isRecord(deployConfig) ? deployConfig.services : undefined);
+
+    expect(deployed.length).toBeGreaterThan(0);
+    expect(imagesOf(built)).toEqual(deployed);
+
+    // The digests the edge job reads, and so the payload's images, are those services.
+    const read = [
+      ...script("edge", "create").matchAll(/jq -r '\.(\w+) \/\/ empty' <<<"\$DIGESTS"/g),
+    ]
+      .map((match) => String(match[1]))
+      .toSorted(byName);
+    expect(read).toEqual(deployed.map((each) => each.slice(0, each.indexOf(" "))));
   });
 
   test("creates the Edge Deployment after a main build only, from the shared workflow's digests", () => {
