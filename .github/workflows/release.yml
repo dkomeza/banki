@@ -122,10 +122,10 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # Edge has run the commit once any of its `edge` Deployments has a
       # success status anywhere in its history: the agent may have marked it
-      # inactive since, when a newer one succeeded. Main images creates them
-      # once the commit's images exist, so there may be none yet. Without a
-      # success, the newest one decides, since a re-run of main images may be
-      # redeploying the commit: a failure or error status fails the wait, and
+      # inactive since, when a newer one succeeded. The edge job of images.yml
+      # creates them once the commit's images exist, so there may be none yet.
+      # Without a success, the newest one decides, since a re-run of that
+      # push's Images run may be redeploying the commit: a failure or error status fails the wait, and
       # so does an inactive one, which a newer merge's Deployment superseded
       # before the agent ran it. A poll GitHub doesn't answer is asked again,
       # so an API error never counts as Edge failing.
