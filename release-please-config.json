@@ -23,7 +23,7 @@
       "release-type": "node",
       "package-name": "banki",
       "changelog-path": "CHANGELOG.md",
-      "exclude-paths": ["deploy", ".github", ".claude", "docs", "scripts"],
+      "exclude-paths": ["deploy", ".dockolin", ".github", ".claude", "docs", "scripts"],
       "extra-files": [
         { "type": "json", "path": "apps/api/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "apps/web/package.json", "jsonpath": "$.version" },

@@ -874,7 +874,9 @@ describe("release-please's config", () => {
 
   test("leaves out commits that touch only the infrastructure and docs directories", () => {
     expect(readJson("release-please-config.json")).toMatchObject({
-      packages: { ".": { "exclude-paths": ["deploy", ".github", ".claude", "docs", "scripts"] } },
+      packages: {
+        ".": { "exclude-paths": ["deploy", ".dockolin", ".github", ".claude", "docs", "scripts"] },
+      },
     });
   });
 
