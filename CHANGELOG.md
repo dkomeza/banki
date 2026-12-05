@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/dkomeza/banki/compare/v0.3.0...v0.4.0) (2026-12-05)
+
+
+### Features
+
+* banki deploys with lifecycle phases, and banki migrate (BAN-123) ([#125](https://github.com/dkomeza/banki/issues/125)) ([8cbcf9d](https://github.com/dkomeza/banki/commit/8cbcf9df0834fd9d223bc746ba5611b572ea6afa))
+
 ## [0.3.0](https://github.com/dkomeza/banki/compare/v0.2.0...v0.3.0) (2026-11-29)
 
 
