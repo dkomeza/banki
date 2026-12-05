@@ -39,7 +39,7 @@ jobs:
     # Pin the full SHA that a dockolin Release's tag points to, with the tag
     # in a comment, never a branch:
     # https://github.com/dkomeza/dockolin/blob/main/docs/images-workflow.md#pinning-a-release
-    uses: dkomeza/dockolin/.github/workflows/images.yml@93ba39dc030e266e31e11406ad41d86285bd0187 # v1.1.0
+    uses: dkomeza/dockolin/.github/workflows/images.yml@4a9bd7e1ed3a698212263c506433296e4b71a051 # v1.2.0
     # The most the shared workflow's jobs ask for.
     permissions:
       contents: read
