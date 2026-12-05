@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DOCKOLIN_RELEASE } from "./dockolin-release";
 import { type Answer, isRecord, REPO, workflowHarness, writes } from "./workflow-harness";
 
 // The images workflow, read from .github/workflows the way GitHub reads it.
@@ -11,7 +12,6 @@ import { type Answer, isRecord, REPO, workflowHarness, writes } from "./workflow
 
 const { workflow, job, stepsOf, step, script, runStep } = workflowHarness("images.yml");
 
-const DOCKOLIN_V1_0_0 = "27dab305a3ebb97a2c40230b816d8d29ff10879b";
 const SHA = "a".repeat(40);
 const OTHER_SHA = "b".repeat(40);
 const digest = (char: string) => `sha256:${char.repeat(64)}`;
@@ -166,16 +166,15 @@ describe("the workflow", () => {
     expect("workflow_dispatch" in workflow.on).toBe(true);
   });
 
-  test("calls dockolin's shared workflow at v1.0.0's full SHA, with the tag in a comment", () => {
-    expect(job("images").uses).toBe(
-      `dkomeza/dockolin/.github/workflows/images.yml@${DOCKOLIN_V1_0_0}`,
-    );
+  test("calls dockolin's shared workflow at a Release's full SHA, with the tag in a comment", () => {
+    const { sha, tag } = DOCKOLIN_RELEASE;
+    expect(job("images").uses).toBe(`dkomeza/dockolin/.github/workflows/images.yml@${sha}`);
     const source = readFileSync(
       join(import.meta.dir, "..", "..", ".github", "workflows", "images.yml"),
       "utf8",
     );
     expect(source).toContain(
-      `uses: dkomeza/dockolin/.github/workflows/images.yml@${DOCKOLIN_V1_0_0} # v1.0.0\n`,
+      `uses: dkomeza/dockolin/.github/workflows/images.yml@${sha} # ${tag}\n`,
     );
   });
 

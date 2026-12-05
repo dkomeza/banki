@@ -2,11 +2,12 @@
 
 Beside the Previews, two [Long-lived installations](../../CONTEXT.md) run on the home server ([ADR-0017](../adr/0017-edge-follows-main-and-releases-promote-its-images-to-production.md)): [Edge](../../CONTEXT.md) at `edge.banki.dkomeza.com`, which runs the newest commit of `main`, and [Production](../../CONTEXT.md) at `banki.dkomeza.com`, which runs the newest [Release](releases.md) and holds the User's real data. Unlike a Preview, each keeps its data across deploys and migrates it in place.
 
-The pull agent, [dkomeza/dockolin](https://github.com/dkomeza/dockolin), deploys them as it deploys the Previews ([ADR-0038](../adr/0038-the-pull-agent-lives-in-a-repo-of-its-own.md)). They have a Pangolin site of their own, with banki's long-lived Newt, on the `banki-long-lived` network (internal, `172.31.254.0/24`, Newt at `172.31.254.2`, and the rest handed out from `172.31.254.128/25`), which the agent keeps up as part of the `banki-newts` project. Edge's and Production's `web` join it; the agent and every Preview never do, so no Preview can reach either of them.
+The pull agent, [dkomeza/dockolin](https://github.com/dkomeza/dockolin), deploys them as it deploys the Previews ([ADR-0038](../adr/0038-the-pull-agent-lives-in-a-repo-of-its-own.md)). They have a Pangolin site of their own, `banki-long-lived`, with banki's long-lived Newt, on the internal `banki-long-lived` network, which the agent keeps up as part of the `banki-newts` project. The agent makes the site, the Newt and the network, and picks the network's subnet itself ([Each app's subnets](https://github.com/dkomeza/dockolin/blob/main/docs/deploy-config.md#each-apps-subnets)). Edge's and Production's `web` join it; the agent and every Preview never do, so no Preview can reach either of them.
 
 | Path                                | What it is                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `.dockolin/deploy.yaml`             | Under `longLived`: the Snapshot strategy, the limits, and the two installations, Edge's seed and `RELEASE` for each         |
+| `.github/workflows/secrets.yml`     | Encrypts Edge's Email and Password for the agent ([Setting them up](#setting-them-up))                                      |
 | `.dockolin/long-lived.compose.yaml` | The long-lived template: Edge or Production as the Compose project `banki-edge` or `banki-production`, with its data volume |
 | `.github/workflows/images.yml`      | Its `edge` job creates Edge's deployment after each `main` build ([Main images](images.md#main-images))                     |
 | `.github/workflows/release.yml`     | Creates Production's deployment of a Release ([Releases](releases.md))                                                      |
@@ -14,19 +15,19 @@ The pull agent, [dkomeza/dockolin](https://github.com/dkomeza/dockolin), deploys
 
 ## Setting them up
 
-The server side, banki's long-lived Pangolin site and Newt and the two installations' Pangolin resources included, is dockolin's [Adding an app](https://github.com/dkomeza/dockolin/blob/main/docs/adding-an-app.md). For banki, those resources are made by hand, under the `banki.dkomeza.com` domain, on the long-lived site, with SSO off (Banki's own sign-in is the gate): `Banki Edge` at the subdomain `edge`, targeting `http`, `banki-edge-web-1`, port `8080`; and `Banki Production` at the base domain itself, targeting `http`, `banki-production-web-1`, port `8080`. On Cloudflare, `banki.dkomeza.com` itself needs a DNS record pointing at the VPS, which `*.banki.dkomeza.com` doesn't cover, and the VPS certificate must cover it too.
+The server side is dockolin's [Adding an app](https://github.com/dkomeza/dockolin/blob/main/docs/adding-an-app.md): with the GitHub App installed on `dkomeza/banki`, the agent makes banki's long-lived Pangolin site and Newt, and the two installations' resources, on that site with SSO off (Banki's own sign-in is the gate): `edge.banki.dkomeza.com` targeting `banki-edge-web-1` and `banki.dkomeza.com` targeting `banki-production-web-1`, both on port `8080` ([Pangolin sites and Newts](https://github.com/dkomeza/dockolin/blob/main/docs/deploy-config.md)). What stays by hand: on Cloudflare, `banki.dkomeza.com` itself needs a DNS record pointing at the VPS, which `*.banki.dkomeza.com` doesn't cover, and the VPS certificate must cover it too.
 
-Edge's Email and Password are the files `edge-email` and `edge-password` in banki's secrets directory on the server, `app-secrets/banki` in dockolin's secrets directory (by default `~/.config/banki-preview/app-secrets/banki`), written by hand as dockolin's [Its secrets](https://github.com/dkomeza/dockolin/blob/main/docs/adding-an-app.md#6-its-secrets) shows. Edge's Password is yours to pick, 8 to 128 characters; it can't be the Previews' shared Password, which every Preview can read. The agent reads them on Edge's first boot and on each Reset, so a changed file applies from the next one. Nothing writes an `AUTH_SECRET`: the api makes its own on its first start, in the data volume a Long-lived installation keeps across deploys.
+Edge's Email and Password are the GitHub Actions secrets `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` of `dkomeza/banki` (**Settings → Secrets and variables → Actions**). The agent can't read an Actions secret, so `secrets.yml` encrypts them to the server's key into `.dockolin/secrets.lock.yaml`, in a `chore: update dockolin secrets` pull request; merge it with the admin bypass ([The secrets workflow](https://github.com/dkomeza/dockolin/blob/main/docs/secrets-workflow.md)). Edge's Password is yours to pick, 8 to 128 characters; it can't be the Previews' shared Password, which every Preview can read. The agent decrypts them, in memory only, on Edge's first boot and on each Reset, so a changed secret applies from the next one after its lock is merged. After changing one, run `gh workflow run secrets.yml`: a dispatch encrypts every secret again. Nothing writes an `AUTH_SECRET`: the api makes its own on its first start, in the data volume a Long-lived installation keeps across deploys.
 
-To change Edge's Password while Edge runs, set it in Edge first, which signs out every Edge device, and then write the file:
+To change Edge's Password while Edge runs, set it in Edge first, which signs out every Edge device, and then change the secret:
 
 ```sh
 docker exec -i banki-edge-api-1 bun run banki reset-password --password-stdin
 ```
 
-To change Edge's Email, write `edge-email`, then reset Edge ([Resetting Edge](#resetting-edge)): Banki has no command to change an Email, so Edge takes it only when it's set up again. Production is never reset.
+To change Edge's Email, change `BANKI_EDGE_EMAIL` and merge its new lock, then reset Edge ([Resetting Edge](#resetting-edge)): Banki has no command to change an Email, so Edge takes it only when it's set up again. Production is never reset.
 
-The agent never touches the two Pangolin resources: it only ever touches a resource at a Preview's host, and `edge` is a reserved Slug while the bare `banki.dkomeza.com` is no Slug at all.
+No Preview can take either host: `edge` is a reserved Slug, and the bare `banki.dkomeza.com` is no Slug at all.
 
 ## How the agent deploys them
 
@@ -38,7 +39,7 @@ Production's api runs with `RELEASE=true`, and Edge's never does: the `variables
 
 A deploy, which the deployment shows `in_progress`, `starting <sha>`:
 
-1. **First boot**, when the volume doesn't exist: the agent creates it. On Edge it then runs Edge's `seed`, `banki setup` with `edge-email` and `edge-password` (the Password on stdin only) and `banki seed`. Production has no seed: it starts empty, for your Setup (below).
+1. **First boot**, when the volume doesn't exist: the agent creates it. On Edge it then runs Edge's `seed`, `banki setup` with `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` (the Password on stdin only) and `banki seed`. Production has no seed: it starts empty, for your Setup (below).
 2. **Any later deploy**: it pulls the new images, stops the running api and web (a few seconds of downtime), and takes a **Snapshot** of `banki.db` with `VACUUM INTO`, so the Snapshot holds every write the old version made.
 3. It starts the new images, so the api migrates the data in place, then checks that `/api/health` through `web` reports the deployment's commit.
 4. On success, the deployment shows `success`, `deployed <sha>`, linking to `https://edge.banki.dkomeza.com` or `https://banki.dkomeza.com`. The installation's Snapshots beyond the newest five are removed.
@@ -66,7 +67,7 @@ gh workflow run reset-edge.yml
 
 The `reset-edge` workflow, dispatched from `main`, copies Edge's newest `edge` deployment, whatever its status: a new `edge` deployment of the same commit and images, with `"reset": true` in its payload, `Edge reset <sha>`. So a Reset runs the commit Edge was last asked to run, its images are always built already, and Edge never goes backwards. It fails, creating nothing, when Edge has no deployment yet, or the newest one's payload isn't a valid `{ "sha", "api", "web" }`.
 
-The agent deploys it like any upgrade (`in_progress`, `resetting to <sha>`): it pulls, stops api and web, and takes the Snapshot, `snapshots/<deployment ID>.db`, which holds what Edge had before the Reset. Then it clears the database (`banki.db` and its WAL files, in the Snapshot's one-off container), runs `banki setup` with `edge-email` and `edge-password` and `banki seed` on the new images, and starts them. On success the deployment shows `success`, `reset to <sha>`.
+The agent deploys it like any upgrade (`in_progress`, `resetting to <sha>`): it pulls, stops api and web, and takes the Snapshot, `snapshots/<deployment ID>.db`, which holds what Edge had before the Reset. Then it clears the database (`banki.db` and its WAL files, in the Snapshot's one-off container), runs `banki setup` with `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` and `banki seed` on the new images, and starts them. On success the deployment shows `success`, `reset to <sha>`.
 
 - **What's cleared**: the database alone, so every Edge device is signed out. Uploads, the `AUTH_SECRET` and encryption key files, and `snapshots/` stay; the app's own sweep deletes uploads no Card refers to after 24 hours.
 - **A newer push** that overtakes a Reset still waiting carries it on: the newest deployment is deployed as a Reset, and the older one is marked `inactive` as usual. A Reset cut short by a restart, once it cleared the database, is finished by whichever deploy comes next, its retry or a newer push's: a mark in the volume (`snapshots/reset`) says so, and every one of them keeps the Snapshot from before the Reset to roll back to.

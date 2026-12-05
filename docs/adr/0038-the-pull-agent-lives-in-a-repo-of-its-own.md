@@ -14,7 +14,7 @@ This supersedes where ADR-0008 and ADR-0009 put the agent and how it reaches Git
 
 ## Consequences
 
-- The cut-over (BAN-115) moves banki's running Previews, Edge and Production onto the shared agent without recreating them: its Docker labels and names are the old agent's, and its `banki-newts` project takes over the `banki-previews` and `banki-long-lived` networks.
+- banki gets no special treatment from the shared agent. The cut-over (BAN-115) takes banki down, keeping Edge's and Production's data volumes, and the agent builds the rest afresh: its own subnets, Pangolin sites, Newts and resources. The Docker labels, project names and volume names are the old agent's, so Edge and Production come back on their data.
 - A change to how banki is deployed is a change to `.dockolin/` on banki's `main`, or to dockolin and then banki's pin of it.
-- dockolin is public, like banki: GitHub lets a private repo's reusable workflow be called only from private repos, and banki calls dockolin's images workflow. What stays secret (the GitHub App's key, the Pangolin key, the Newts' settings, the apps' secrets) lives only on the server, never in either repo.
+- dockolin is public, like banki: GitHub lets a private repo's reusable workflow be called only from private repos, and banki calls dockolin's images workflow. What stays secret (the GitHub App's key, the Pangolin key, the Newts' settings, the server's age key) lives only on the server. An app's own secrets, such as banki's Preview and Edge Passwords, are its GitHub Actions secrets, in either repo only encrypted to the server's key.
 - banki's docs describe banki's side and link to dockolin's docs for how the agent works.

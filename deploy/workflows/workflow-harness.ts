@@ -22,6 +22,8 @@ export type Job = {
   /** A job that calls a reusable workflow, which has no steps of its own. */
   uses?: string;
   with?: Record<string, unknown>;
+  /** What a reusable workflow's caller hands it: `inherit`, or by name. */
+  secrets?: string | Record<string, string>;
   if?: string;
   needs?: string | string[];
   "runs-on"?: string;
