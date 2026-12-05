@@ -63,7 +63,7 @@ The Broker finds the installation itself. Every token it mints is for this repo 
 
 ## GitHub: the merge guard
 
-Whatever reaches `main` runs on the server on the next tick, the pull agent with its Docker socket included, so only you can make the App's pull requests mergeable. The `main` ruleset requires an approving review, dismisses approvals on a new push, and requires the last push to be approved by someone other than its pusher. The App isn't a bypass actor; your own (live-mode) pull requests merge through the existing admin bypass (`RepositoryRole` 5, in pull-request mode). Set it once with the command below. It reads the live ruleset, changes those three settings of its `pull_request` rule and nothing else, and writes it back, so a rule added since this was written is kept; it stops, writing nothing, when the ruleset has no `pull_request` rule. Then it reads the ruleset again:
+Whatever reaches `main` runs on the server on the next tick, and the pull agent deploys Edge and reads banki's `.dockolin/` config from it, so only you can make the App's pull requests mergeable. The `main` ruleset requires an approving review, dismisses approvals on a new push, and requires the last push to be approved by someone other than its pusher. The App isn't a bypass actor; your own (live-mode) pull requests merge through the existing admin bypass (`RepositoryRole` 5, in pull-request mode). Set it once with the command below. It reads the live ruleset, changes those three settings of its `pull_request` rule and nothing else, and writes it back, so a rule added since this was written is kept; it stops, writing nothing, when the ruleset has no `pull_request` rule. Then it reads the ruleset again:
 
 ```sh
 ruleset=repos/dkomeza/banki/rulesets/25304272

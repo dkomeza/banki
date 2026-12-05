@@ -98,8 +98,8 @@ const env = z.object({
       .refine((key) => decodeEncryptionKey(key) !== undefined, `Expected ${ENCRYPTION_KEY_FORMAT}`)
       .optional(),
   ),
-  // Baked into the api image by the preview-images workflow; unset in local dev
-  // and in a plain `docker compose build`.
+  // Baked into the api image by the images and slug-preview workflows; unset in
+  // local dev and in a plain `docker compose build`.
   COMMIT: z.preprocess(unsetIfEmpty, z.string().default("dev")),
   // Set by the deploy, never baked in: Production runs the very images Edge
   // ran (ADR-0017). Anything but `true` is not a Release.

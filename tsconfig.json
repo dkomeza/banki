@@ -7,8 +7,7 @@
     { "path": "./apps/web/tsconfig.node.json" },
     { "path": "./scripts" },
     { "path": "./scripts/ui" },
-    { "path": "./deploy/preview" },
-    { "path": "./deploy/long-lived" },
+    { "path": "./deploy/workflows" },
     { "path": "./deploy/runner" }
   ]
 }

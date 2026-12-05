@@ -1,5 +1,7 @@
 # The pull agent updates itself from its own clone of `main` through a helper container
 
+> Superseded in part by [ADR-0038](0038-the-pull-agent-lives-in-a-repo-of-its-own.md): the agent now lives in dkomeza/dockolin, not in banki, and reaches GitHub with a GitHub App's tokens. The rest of this decision stands.
+
 The Preview pull agent (ADR-0008) keeps its own clone of `main` in a Docker volume. On each loop it fetches `main` anonymously into that clone. When anything under `deploy/preview/` differs from the commit the running agent was built from, it starts a detached one-shot helper container from its own image, with the socket, the clone and the secrets directory mounted. The helper runs `docker compose … up -d --build` on the clone's `agent.compose.yaml`, which rebuilds the agent and replaces it. The agent can't do that itself: recreating its own container would kill the `docker compose` call halfway. A failed build leaves the old agent running.
 
 ## Considered Options

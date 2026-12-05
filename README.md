@@ -31,7 +31,7 @@ The home server's infrastructure, for the Maintainer:
 | Page                                                 | What it covers                                                                   |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [Container images](docs/infra/images.md)             | The images CI pushes to GHCR, their tags and their sweeps                        |
-| [Previews](docs/infra/previews.md)                   | PR and Slug Previews, and the pull agent that runs them                          |
+| [Previews](docs/infra/previews.md)                   | PR and Slug Previews, and banki's side of the pull agent that runs them          |
 | [Long-lived installations](docs/infra/long-lived.md) | Edge and Production: deploys, Snapshots, rollbacks and resetting Edge            |
 | [Releases](docs/infra/releases.md)                   | The Release PR, and promoting Edge's images to Production                        |
 | [Runner](docs/infra/runner.md)                       | The `/work-issue` Stages run unattended: setup, the Dispatcher and the Dashboard |
@@ -44,4 +44,4 @@ The home server's infrastructure, for the Maintainer:
 | `@banki/web`    | `apps/web`        | React SPA: Vite, TanStack Router and Query, Tailwind, shadcn/ui |
 | `@banki/shared` | `packages/shared` | Runtime-agnostic contracts (zod schemas) shared by both apps    |
 
-The home server's deployments live under `deploy/`: `preview/` (the pull agent and the Previews), `long-lived/` (Edge and Production) and `runner/`.
+The home server's Previews, Edge and Production are deployed by the pull agent, [dkomeza/dockolin](https://github.com/dkomeza/dockolin), from banki's deploy config and Compose templates in `.dockolin/`. `deploy/` holds the Runner (`runner/`) and the tests of banki's own workflows (`workflows/`).

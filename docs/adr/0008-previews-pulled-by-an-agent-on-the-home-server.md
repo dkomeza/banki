@@ -1,5 +1,7 @@
 # Previews are pulled from prebuilt images by an agent on the home server
 
+> Superseded in part by [ADR-0038](0038-the-pull-agent-lives-in-a-repo-of-its-own.md): the agent now lives in dkomeza/dockolin, not in banki, and reaches GitHub with a GitHub App's tokens. The rest of this decision stands.
+
 Every open same-repo pull request gets a Preview on the home server. GitHub-hosted CI builds its images and pushes them to GHCR. A pull agent on the home server polls GitHub, runs each Preview from a hardened Compose template with those images, routes it through its own Pangolin resource, and reports back through GitHub Deployments. GitHub never reaches the server, and the server never runs a pull request's code outside a Preview's containers.
 
 ## Considered Options
