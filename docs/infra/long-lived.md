@@ -6,7 +6,7 @@ The pull agent, [dkomeza/dockolin](https://github.com/dkomeza/dockolin), deploys
 
 | Path                                | What it is                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `.dockolin/deploy.yaml`             | Under `longLived`: the Snapshot strategy, the limits, and the two installations, Edge's seed and `RELEASE` for each         |
+| `.dockolin/deploy.yaml`             | Under `longLived`: the Snapshot strategy, the limits, and the two installations, their phases and `RELEASE` for each        |
 | `.github/workflows/secrets.yml`     | Encrypts Edge's Email and Password for the agent ([Setting them up](#setting-them-up))                                      |
 | `.dockolin/long-lived.compose.yaml` | The long-lived template: Edge or Production as the Compose project `banki-edge` or `banki-production`, with its data volume |
 | `.github/workflows/images.yml`      | Its `edge` job creates Edge's deployment after each `main` build ([Main images](images.md#main-images))                     |
@@ -39,9 +39,9 @@ Production's api runs with `RELEASE=true`, and Edge's never does: the `variables
 
 A deploy, which the deployment shows `in_progress`, `starting <sha>`:
 
-1. **First boot**, when the volume doesn't exist: the agent creates it. On Edge it then runs Edge's `seed`, `banki setup` with `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` (the Password on stdin only) and `banki seed`. Production has no seed: it starts empty, for your Setup (below).
-2. **Any later deploy**: it pulls the new images, stops the running api and web (a few seconds of downtime), and takes a **Snapshot** of `banki.db` with `VACUUM INTO`, so the Snapshot holds every write the old version made.
-3. It starts the new images, so the api migrates the data in place, then checks that `/api/health` through `web` reports the deployment's commit.
+1. **First boot**, when the volume doesn't exist: the agent creates it and pulls the images. It runs the installation's `beforeStart`, `banki migrate` in a one-off `api` container, which creates the database. On Edge it then runs Edge's `firstBoot`, `banki setup` with `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` (the Password on stdin only) and `banki seed`. Production has no `firstBoot`: it starts empty, for your Setup (below).
+2. **Any later deploy**: it pulls the new images, stops the running api and web (a few seconds of downtime), and takes a **Snapshot** of `banki.db` with `VACUUM INTO`, so the Snapshot holds every write the old version made. Then it runs `beforeStart`, `banki migrate` on the new images, which migrates the data in place.
+3. It starts the new images, whose api finds nothing left to migrate, then checks that `/api/health` through `web` reports the deployment's commit.
 4. On success, the deployment shows `success`, `deployed <sha>`, linking to `https://edge.banki.dkomeza.com` or `https://banki.dkomeza.com`. The installation's Snapshots beyond the newest five are removed.
 
 Snapshots live in the data volume itself, as `snapshots/<deployment ID>.db`; uploads and the key files stay in place. They are not off-site backups. How the agent takes, restores and prunes them is dockolin's [Snapshots](https://github.com/dkomeza/dockolin/blob/main/docs/deploy-config.md#snapshots).
@@ -67,7 +67,7 @@ gh workflow run reset-edge.yml
 
 The `reset-edge` workflow, dispatched from `main`, copies Edge's newest `edge` deployment, whatever its status: a new `edge` deployment of the same commit and images, with `"reset": true` in its payload, `Edge reset <sha>`. So a Reset runs the commit Edge was last asked to run, its images are always built already, and Edge never goes backwards. It fails, creating nothing, when Edge has no deployment yet, or the newest one's payload isn't a valid `{ "sha", "api", "web" }`.
 
-The agent deploys it like any upgrade (`in_progress`, `resetting to <sha>`): it pulls, stops api and web, and takes the Snapshot, `snapshots/<deployment ID>.db`, which holds what Edge had before the Reset. Then it clears the database (`banki.db` and its WAL files, in the Snapshot's one-off container), runs `banki setup` with `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` and `banki seed` on the new images, and starts them. On success the deployment shows `success`, `reset to <sha>`.
+The agent deploys it like any upgrade (`in_progress`, `resetting to <sha>`): it pulls, stops api and web, and takes the Snapshot, `snapshots/<deployment ID>.db`, which holds what Edge had before the Reset. Then it clears the database (`banki.db` and its WAL files, in the Snapshot's one-off container), and runs Edge's `beforeStart`, `banki migrate`, and its `firstBoot`, `banki setup` with `BANKI_EDGE_EMAIL` and `BANKI_EDGE_PASSWORD` and `banki seed`, on the new images, and starts them. On success the deployment shows `success`, `reset to <sha>`.
 
 - **What's cleared**: the database alone, so every Edge device is signed out. Uploads, the `AUTH_SECRET` and encryption key files, and `snapshots/` stay; the app's own sweep deletes uploads no Card refers to after 24 hours.
 - **A newer push** that overtakes a Reset still waiting carries it on: the newest deployment is deployed as a Reset, and the older one is marked `inactive` as usual. A Reset cut short by a restart, once it cleared the database, is finished by whichever deploy comes next, its retry or a newer push's: a mark in the volume (`snapshots/reset`) says so, and every one of them keeps the Snapshot from before the Reset to roll back to.
