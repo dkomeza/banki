@@ -83,6 +83,14 @@ The schema lives in `apps/api/src/db/schema.ts`, and the migrations drizzle-kit 
 2. Run `bun run db:generate` in `apps/api` and commit the new migration with the schema change.
 3. Restart the API, which applies it.
 
+`banki migrate` applies the pending migrations without starting the API, as a deploy's `beforeStart` does ([Previews](infra/previews.md#how-previews-run)). In `apps/api`, against the dev data directory:
+
+```sh
+DATA_DIR=.data bun run banki migrate
+```
+
+It prints the tag of each migration it applied, one per line, or `The database is up to date.`, and creates the database on an empty data directory. On any failure, a migration older than the latest applied one included, it prints the error, applies nothing and exits 1. The API still migrates on start, and finds nothing pending.
+
 CI runs `db:generate` too and fails if it would change any file, so a schema change without its migration can't be merged.
 
 better-auth's tables (`user`, `auth_session`, `auth_account`, `auth_verification`) live in `apps/api/src/db/auth-schema.ts`, generated from the auth options in `apps/api/src/auth/auth.ts`. After changing those options, or upgrading better-auth, run `bun run auth:generate` in `apps/api`, then `bun run db:generate` for the migration.
